@@ -211,9 +211,9 @@
       display: inline-flex;
       align-items: center;
       gap: 3px;
-      padding: 4px 9px;
+      padding: 4px 8px;
       border-radius: 6px;
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 700;
       text-decoration: none;
       white-space: nowrap;
@@ -223,6 +223,16 @@
       background: #fff0f1;
       color: #c62828;
       border-color: #f5b7be;
+    }
+    .cmp-yahoo {
+      background: #fff9db;
+      color: #8f5b00;
+      border-color: #f3d26b;
+    }
+    .cmp-bookoff {
+      background: #eef4ff;
+      color: #0d47a1;
+      border-color: #9ec0fa;
     }
     .cmp-amazon-used {
       background: #fff5e6;
@@ -951,18 +961,22 @@
         .slice(0, 60);
     }
 
-    // メルカリ売り切れ・Amazon中古/全体リンク生成
+    // メルカリ売切・ヤフオク過去180日・ブックオフ買取・Amazon中古/全体リンク生成
     function buildCompareLinks({ title = "", jan = "", kataban = "" }) {
       const cleanTitle = cleanTitleForCompare(title);
-      // メルカリは出品者がJANを載せないことが多いため商品名を優先
-      const mercariQuery = cleanTitle || kataban || jan;
-      // AmazonはJANがあればカタログに一発ヒットするためJANを優先
-      const amazonQuery = jan || cleanTitle || kataban;
+      // メルカリ・ヤフオクは商品名優先（出品者がJANを書かないことが多いため）
+      const fleaQuery = cleanTitle || kataban || jan;
+      // Amazon・ブックオフ買取はJAN優先（カタログ一発ヒット）
+      const catalogQuery = jan || cleanTitle || kataban;
+      // ブックオフはパス型URLのためスラッシュをスペースに置換
+      const bookoffQuery = catalogQuery.replace(/[\/／]+/g, " ").trim();
 
       return {
-        mercariSold: `https://jp.mercari.com/search?keyword=${encodeURIComponent(mercariQuery)}&status=sold_out&sort=created_time&order=desc`,
-        amazonUsed: `https://www.amazon.co.jp/s?k=${encodeURIComponent(amazonQuery)}&rh=p_n_condition-type%3A2249603051`,
-        amazonAll: `https://www.amazon.co.jp/s?k=${encodeURIComponent(amazonQuery)}`
+        mercariSold: `https://jp.mercari.com/search?keyword=${encodeURIComponent(fleaQuery)}&status=sold_out&sort=created_time&order=desc`,
+        yahooClosed: `https://auctions.yahoo.co.jp/closedsearch/closedsearch?p=${encodeURIComponent(fleaQuery)}`,
+        bookoffBuy: `https://sell.bookoff.co.jp/online/search/keyword/${encodeURIComponent(bookoffQuery)}`,
+        amazonUsed: `https://www.amazon.co.jp/s?k=${encodeURIComponent(catalogQuery)}&rh=p_n_condition-type%3A2249603051`,
+        amazonAll: `https://www.amazon.co.jp/s?k=${encodeURIComponent(catalogQuery)}`
       };
     }
 
@@ -972,6 +986,8 @@
         <div class="compare-row">
           <span class="compare-label">相場比較:</span>
           <a class="cmp-btn cmp-mercari" href="${esc(links.mercariSold)}" target="_blank" rel="noopener">メルカリ売切</a>
+          <a class="cmp-btn cmp-yahoo" href="${esc(links.yahooClosed)}" target="_blank" rel="noopener">ヤフオク180日</a>
+          <a class="cmp-btn cmp-bookoff" href="${esc(links.bookoffBuy)}" target="_blank" rel="noopener">ブックオフ買取</a>
           <a class="cmp-btn cmp-amazon-used" href="${esc(links.amazonUsed)}" target="_blank" rel="noopener">Amazon中古</a>
           <a class="cmp-btn cmp-amazon-all" href="${esc(links.amazonAll)}" target="_blank" rel="noopener">Amazon全体</a>
         </div>
@@ -1245,7 +1261,6 @@
 
         if (!parsed.items.length && !append) {
           status.innerHTML = `<span>該当商品が見つかりませんでした（${esc(via)}）。別のコードやキーワードでお試しください。</span>`;
-          // 駿河屋でヒットしなくても相場比較できるよう検索語でリンク表示
           const fallbackItem = /^[0-9]{8,14}$/.test(cleaned)
             ? { jan: cleaned, title: cleaned }
             : { title: cleaned };
@@ -1461,7 +1476,7 @@
       if (word) runLiveSearch(word, "キーワード");
     });
 
-    // 見積リスト（比較リンク・状態タグ・予想額調整・目標ゲージ対応）
+    // 見積リスト
     const getCart = () => JSON.parse(localStorage.getItem(KEYS.cart) || "[]");
     const saveCart = list => { localStorage.setItem(KEYS.cart, JSON.stringify(list)); renderCart(); };
 
