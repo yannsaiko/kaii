@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>駿河屋 買取価格ライブ検索</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    :root {
+      --primary: #006b54;
+      --primary-dark: #004f3d;
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #222222;
+      --muted: #5f6368;
+      --border: #dcdfe4;
+      --danger: #d93025;
+      --price: #c0241c;
+      --ok-bg: #eef8f4;
+      --ok-border: #8fd1b9;
+      --ng-bg: #fef2f2;
+      --ng-border: #f5b7b1;
+      --hi-bg: #fff8e6;
+      --hi-border: #f5d07a;
+      --warn-bg: #eef4ff;
+      --warn-border: #9ec0fa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 72px;
+      line-height: 1.5;
+    }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 11px 14px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    }
+    .header-title { font-weight: 800; font-size: 15px; }
+    .header-nav { display: flex; gap: 6px; }
+    .nav-pill {
+      color: #fff;
+      text-decoration: none;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: rgba(255,255,255,0.18);
+      padding: 6px 9px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+    .container { max-width: 640px; margin: 0 auto; padding: 12px; }
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 15px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      margin-bottom: 12px;
+    }
+    .cat-bar { display: flex; align-items: center; gap: 8px; }
+    .cat-bar label { margin: 0; white-space: nowrap; font-size: 13px; }
+    .cat-bar select { margin: 0; padding: 9px 10px; font-size: 14px; }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 10px 6px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+    input[type="text"], input[type="search"], input[type="url"], select {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 16px;
+      margin-bottom: 10px;
+      background: #fff;
+    }
+    .btn {
+      display: inline-block;
+      width: 100%;
+      padding: 12px 14px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      text-decoration: none;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:active { background: var(--primary-dark); }
+    .btn-sub { background: #e9ecef; color: var(--text); margin-top: 8px; }
+    .btn-danger { background: var(--danger); color: #fff; margin-top: 8px; }
+    .row { display: flex; gap: 8px; margin-top: 8px; }
+    .row .btn { flex: 1; margin-top: 0; }
+    .hint { font-size: 12px; color: var(--muted); margin: 4px 0 10px; }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      margin: 8px 0;
+      font-weight: 500;
+    }
+    .check-row input { width: auto; margin: 0; }
+    .quick-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 10px; }
+    .q-chip {
+      border: 1px solid var(--border);
+      background: #f8f9fa;
+      border-radius: 99px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text);
+    }
+    #reader {
+      width: 100%;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #000;
+      min-height: 220px;
+      margin-bottom: 10px;
+    }
+    .scan-result {
+      display: none;
+      background: var(--ok-bg);
+      border: 1px solid var(--ok-border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 10px;
+    }
+    .scan-code {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      margin: 4px 0 10px;
+      word-break: break-all;
+    }
+
+    /* 画面内ライブ検索結果 */
+    .live-card {
+      border: 2px solid var(--ok-border);
+      background: #ffffff;
+    }
+    .live-status {
+      font-size: 12.5px;
+      color: var(--muted);
+      background: #f8f9fa;
+      padding: 8px 10px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid #ccc;
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .result-item {
+      display: flex;
+      gap: 10px;
+      padding: 12px 0;
+      border-bottom: 1px solid #eceff1;
+      align-items: flex-start;
+    }
+    .result-item:last-child { border-bottom: none; }
+    .result-thumb {
+      width: 68px;
+      height: 86px;
+      object-fit: contain;
+      background: #f4f6f8;
+      border: 1px solid #e6e9ec;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+    .result-thumb.empty {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      color: #9aa0a6;
+    }
+    .result-body { flex: 1; min-width: 0; }
+    .result-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      line-height: 1.4;
+      margin-bottom: 4px;
+      word-break: break-word;
+    }
+    .result-meta {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      word-break: break-all;
+    }
+    .result-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .result-price {
+      font-size: 17px;
+      font-weight: 900;
+      color: var(--price);
+    }
+    .result-price.estimate {
+      font-size: 13px;
+      color: #9c6500;
+      background: var(--hi-bg);
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+    .result-actions { display: flex; gap: 5px; }
+
+    /* 見積合計バー（画面下部固定） */
+    .cart-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: #1b2a26;
+      color: #fff;
+      padding: 10px 14px;
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      z-index: 40;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.2);
+    }
+    .cart-bar.show { display: flex; }
+    .cart-sum { font-size: 15px; font-weight: 800; }
+    .cart-sub { font-size: 11px; color: #b7d7cc; }
+
+    .list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 0;
+      border-bottom: 1px solid #eee;
+    }
+    .list-item:last-child { border-bottom: none; }
+    .list-meta { font-size: 11px; color: var(--muted); }
+    .list-text { font-size: 13.5px; font-weight: 600; word-break: break-word; }
+    .mini-btn {
+      padding: 6px 10px;
+      font-size: 12px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      font-weight: 700;
+      white-space: nowrap;
+      text-decoration: none;
+      display: inline-block;
+    }
+    .mini-search { background: var(--primary); color: #fff; }
+    .mini-add { background: #e6f4ef; color: #0b6e4f; border: 1px solid var(--ok-border); }
+    .mini-del { background: #f1f3f5; color: #555; }
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+    .section-head h2 { font-size: 15px; margin: 0; }
+    .status-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: var(--ok-bg);
+      color: #0b6e4f;
+      border: 1px solid var(--ok-border);
+    }
+
+    /* 売れる物ガイド用 */
+    .guide-alert {
+      background: var(--ng-bg);
+      border: 1px solid var(--ng-border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+      font-size: 13px;
+    }
+    .guide-alert h3 { margin: 0 0 6px; font-size: 14px; color: var(--danger); }
+    .guide-alert ul, .guide-box ul { margin: 4px 0 0; padding-left: 18px; }
+    .guide-alert li, .guide-box li { margin-bottom: 4px; }
+    details.guide-cat {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 8px;
+      background: #fff;
+      overflow: hidden;
+    }
+    details.guide-cat summary {
+      padding: 12px 14px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #fafbfc;
+    }
+    details.guide-cat summary::-webkit-details-marker { display: none; }
+    details.guide-cat summary::after { content: "＋"; font-size: 16px; color: var(--primary); font-weight: 800; }
+    details.guide-cat[open] summary::after { content: "－"; }
+    .guide-body { padding: 12px; border-top: 1px solid #eee; font-size: 13px; }
+    .guide-box { border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+    .guide-box:last-child { margin-bottom: 0; }
+    .box-ok { background: var(--ok-bg); border: 1px solid var(--ok-border); }
+    .box-ng { background: var(--ng-bg); border: 1px solid var(--ng-border); }
+    .box-hi { background: var(--hi-bg); border: 1px solid var(--hi-border); }
+    .box-warn { background: var(--warn-bg); border: 1px solid var(--warn-border); }
+    .box-title { font-weight: 800; font-size: 12px; margin-bottom: 4px; display: inline-block; }
+    .box-ok .box-title { color: #0b6e4f; }
+    .box-ng .box-title { color: #c0241c; }
+    .box-hi .box-title { color: #9c6500; }
+    .box-warn .box-title { color: #1a56db; }
+    details.proxy-box summary {
+      font-weight: 700;
+      font-size: 13.5px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-title">駿河屋 買取ライブ検索</div>
+    <div class="header-nav">
+      <a class="nav-pill" href="./deduction.html">📉 減額基準</a>
+      <a class="nav-pill" href="https://www.suruga-ya.jp/kaitori/search_buy" target="_blank" rel="noopener">🔗 公式</a>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- 共通：カテゴリ絞り込み -->
+    <div class="card" style="padding:11px 14px;">
+      <div class="cat-bar">
+        <label for="categorySelect">検索対象：</label>
+        <select id="categorySelect">
+          <option value="">全商品</option>
+          <option value="3">映像ソフト</option>
+          <option value="4">音楽ソフト</option>
+          <option value="5">おもちゃ・ホビー</option>
+          <option value="10">グッズ・ファッション</option>
+          <option value="2">ゲーム</option>
+          <option value="6">パソコン・スマホ</option>
+          <option value="8">家電・カメラ・AV機器</option>
+          <option value="7">書籍・コミック</option>
+          <option value="11">同人</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- 6モード切替タブ -->
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="barcode">📷 バーコード</button>
+      <button class="tab-btn" data-tab="jan">🔢 JAN/ISBN</button>
+      <button class="tab-btn" data-tab="model">🏷 型番</button>
+      <button class="tab-btn" data-tab="keyword">🔍 キーワード</button>
+      <button class="tab-btn" data-tab="cart">💰 見積/メモ</button>
+      <button class="tab-btn" data-tab="guide">📘 売れる物</button>
+    </div>
+
+    <!-- 1. バーコード読込 -->
+    <div id="panel-barcode" class="card panel active">
+      <div id="reader"></div>
+      <div class="row">
+        <button id="startScanBtn" class="btn btn-primary" type="button">カメラ起動</button>
+        <button id="stopScanBtn" class="btn btn-danger" type="button" style="display:none;">停止</button>
+      </div>
+      <label class="check-row">
+        <input type="checkbox" id="ignoreBook192" checked />
+        本の2段目バーコード（192始まり）を無視する
+      </label>
+      <label class="check-row">
+        <input type="checkbox" id="autoSearchOnScan" checked />
+        読取後すぐにこの画面内で買取価格を取得する
+      </label>
+      <div id="scanResultBox" class="scan-result">
+        <div class="list-meta">読み取りコード（JAN / ISBN）</div>
+        <div id="scannedCode" class="scan-code"></div>
+        <div class="row">
+          <button id="scanSearchBtn" class="btn btn-primary" type="button">価格を再取得</button>
+          <button id="scanCopyBtn" class="btn btn-sub" type="button">コピー</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. JAN / ISBN検索 -->
+    <div id="panel-jan" class="card panel">
+      <form id="form-jan">
+        <label for="input-jan">JAN / ISBNコード（数字のみ）</label>
+        <input id="input-jan" type="text" inputmode="numeric" pattern="[0-9\-]*" placeholder="例: 4902370542912 / 9784..." autocomplete="off" />
+        <p class="hint">ハイフン付きでも自動で数字のみに整形し、この画面内に価格を表示します。</p>
+        <button class="btn btn-primary" type="submit">画面内で買取価格を検索</button>
+      </form>
+    </div>
+
+    <!-- 3. 型番検索 -->
+    <div id="panel-model" class="card panel">
+      <form id="form-model">
+        <label for="input-model">型番（CD・DVD・BD・LD・ゲームなど）</label>
+        <input id="input-model" type="text" inputmode="url" placeholder="例: SRCS-8211 / HAC-P-AAAAA" autocomplete="off" />
+        <p class="hint">半角大文字化・スペース除去して画面内に買取価格を表示します。</p>
+        <button class="btn btn-primary" type="submit">画面内で買取価格を検索</button>
+      </form>
+    </div>
+
+    <!-- 4. キーワード検索 -->
+    <div id="panel-keyword" class="card panel">
+      <form id="form-keyword">
+        <label for="input-keyword">キーワード（スペース区切りで複数可）</label>
+        <input id="input-keyword" type="search" placeholder="例: マリオカート / フィギュア キャラ名" />
+        <div class="quick-chips">
+          <button type="button" class="q-chip" data-append=" (箱説なし)">＋ (箱説なし)</button>
+          <button type="button" class="q-chip" data-append=" 限定版">＋ 限定版</button>
+          <button type="button" class="q-chip" data-append=" セット">＋ セット</button>
+        </div>
+        <button class="btn btn-primary" type="submit">画面内で買取価格を検索</button>
+      </form>
+    </div>
+
+    <!-- 5. 見積カート ＆ 手動メモ -->
+    <div id="panel-cart" class="card panel">
+      <div class="section-head">
+        <h2>💰 見積リスト（合計計算）</h2>
+        <button id="clearCartBtn" class="mini-btn mini-del" type="button">リスト空にする</button>
+      </div>
+      <div id="cartSummaryBox" class="live-status" style="font-weight:700;color:#0b6e4f;background:var(--ok-bg);">
+        合計：0円（0点）
+      </div>
+      <div id="cartList"></div>
+      <div class="row" style="margin-bottom:16px;">
+        <button id="copyCartBtn" class="btn btn-sub" type="button">見積リストをコピー</button>
+      </div>
+
+      <hr style="border:none;border-top:1px solid #eee;margin:14px 0;" />
+
+      <h2 style="font-size:15px;margin:0 0 8px;">📝 手動メモ追加</h2>
+      <form id="form-manual">
+        <label for="manual-title">商品名・タイトル</label>
+        <input id="manual-title" type="text" placeholder="例: 限定特典アクリルスタンド" required />
+        <label for="manual-code">JAN / 型番（任意）</label>
+        <input id="manual-code" type="text" placeholder="分かる場合のみ入力" />
+        <label for="manual-note">状態・付属品メモ（任意）</label>
+        <input id="manual-note" type="text" placeholder="例: 箱説なし / 未開封" />
+        <button class="btn btn-primary" type="submit">手動メモに追加</button>
+      </form>
+      <div id="manualList" style="margin-top:12px;"></div>
+    </div>
+
+    <!-- 6. お売り頂けるものガイド -->
+    <div id="panel-guide" class="card panel">
+      <a href="./deduction.html" class="btn btn-primary" style="margin-bottom:12px;">
+        📉 減額基準リスト（別ページ）を見る
+      </a>
+      <label for="guideSearch">ガイド内を検索（例：付録、箱なし、ぬいぐるみ、スマホ）</label>
+      <input id="guideSearch" type="search" placeholder="キーワードで絞り込み..." />
+      <div class="guide-alert">
+        <h3>× 全体共通の買取不可品</h3>
+        <ul>
+          <li>正常に動作しない・壊れているもの（※一部ゲーム機・ジャンク家電は例外あり）</li>
+          <li>盗品・海賊版・個人情報を含むもの、カビ・水濡れ・電池液漏れ品</li>
+          <li>季節用品（ひな人形・五月人形等）、手芸用品、画材</li>
+          <li><strong>すべての医薬品</strong>（未開封・期限内でも不可）</li>
+        </ul>
+      </div>
+      <div id="guideAccordion"></div>
+      <a class="btn btn-sub" href="https://www.suruga-ya.jp/kaitori/man/hyou/hukahin.html" target="_blank" rel="noopener">
+        駿河屋公式「お売りいただけるもの」ページを開く
+      </a>
+    </div>
+
+    <!-- ★ 画面内 買取価格ライブ結果（ページ遷移なしで直接表示） -->
+    <div id="liveResultCard" class="card live-card" style="display:none;">
+      <div class="section-head">
+        <h2>💰 駿河屋 買取価格</h2>
+        <div style="display:flex;gap:6px;">
+          <button id="liveRetryBtn" class="mini-btn mini-del" type="button">再取得</button>
+          <a id="liveOfficialLink" class="mini-btn mini-search" href="#" target="_blank" rel="noopener">公式で開く</a>
+        </div>
+      </div>
+      <div id="liveStatus" class="live-status"></div>
+      <div id="liveResultList"></div>
+      <button id="loadMoreBtn" class="btn btn-sub" type="button" style="display:none;">次のページを読み込む</button>
+    </div>
+
+    <!-- 最近の検索履歴 -->
+    <div class="card">
+      <div class="section-head">
+        <h2>最近の検索・スキャン履歴</h2>
+        <button id="clearHistoryBtn" class="mini-btn mini-del" type="button">履歴消去</button>
+      </div>
+      <div id="historyList"></div>
+    </div>
+
+    <!-- 中継プロキシ設定（さらに安定・高速化したい場合） -->
+    <div class="card">
+      <details class="proxy-box">
+        <summary>
+          <span>⚙ ライブ取得プロキシ設定</span>
+          <span id="proxyStatusBadge" class="status-badge">自動中継ON</span>
+        </summary>
+        <p class="hint" style="margin-top:8px;">
+          未設定でも公開中継プロキシ経由で画面内に価格を表示します。<br>
+          混雑やブロックで取得に失敗する場合は、自分専用の <strong>Cloudflare Workers URL</strong> を設定すると安定して高速取得できます。
+        </p>
+        <label for="proxyUrlInput">専用プロキシURL（任意）</label>
+        <input id="proxyUrlInput" type="url" placeholder="https://your-surugaya-proxy.workers.dev" />
+        <div class="row">
+          <button id="saveProxyBtn" class="btn btn-primary" type="button">専用プロキシを保存</button>
+          <button id="clearProxyBtn" class="btn btn-sub" type="button">自動中継に戻す</button>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <!-- 画面下部の固定 見積合計バー -->
+  <div id="cartBar" class="cart-bar">
+    <div>
+      <div id="cartBarSum" class="cart-sum">合計：0円</div>
+      <div id="cartBarSub" class="cart-sub">0点</div>
+    </div>
+    <button id="openCartTabBtn" class="mini-btn mini-search" type="button" style="padding:8px 12px;">見積リストを見る</button>
+  </div>
+
+  <script>
+    const SURUGAYA_ORIGIN = "https://www.suruga-ya.jp";
+    const SURUGAYA_SEARCH_BASE = "https://www.suruga-ya.jp/kaitori/search_buy";
+    const HISTORY_KEY = "surugaya_kaitori_history_v3";
+    const MANUAL_KEY = "surugaya_kaitori_manual_v3";
+    const CART_KEY = "surugaya_kaitori_cart_v3";
+    const PROXY_KEY = "surugaya_kaitori_proxy_v3";
+
+    const CATEGORY_NAMES = {
+      "": "全商品", "3": "映像ソフト", "4": "音楽ソフト", "5": "おもちゃ・ホビー",
+      "10": "グッズ・ファッション", "2": "ゲーム", "6": "パソコン・スマホ",
+      "8": "家電・カメラ・AV機器", "7": "書籍・コミック", "11": "同人"
+    };
+
+    const GUIDE_DATA = [
+      {
+        title: "📚 本（書籍・コミック・雑誌・同人誌）",
+        ok: ["書籍、コミック、雑誌、同人誌"],
+        hi: ["1980年代以前発行の雑誌（付録なし可あり）", "70年代以前のアメコミリーフ"],
+        ng: ["教科書、問屋誌、週刊誌（一部コミック誌可）、文芸誌、時事誌", "付録欠品の書籍・雑誌（レトロ/一部指定除く）、海賊版・修正不十分な本"],
+        warn: ["書籍・コミック・雑誌300冊以上、または同人誌300冊以上は発送前連絡必須"]
+      },
+      {
+        title: "💿 CD・レコード",
+        ok: ["音楽CD全般、同人・輸入・8cm・レンタル落ち・特典CD", "レコード（EP/LP/ソノシート/サンプル盤）"],
+        ng: ["逆輸入版、海賊盤"],
+        warn: ["輸入CD 300枚以上は発送前連絡必須"]
+      },
+      {
+        title: "📀 DVD・BD・UMD・LD・VHS",
+        ok: ["全般、レンタル落ち、付録・特典"],
+        hi: ["DVD化されていないVHS"],
+        ng: ["海賊盤"],
+        warn: ["VHS 50本以上、LD 50枚以上は発送前連絡必須"]
+      },
+      {
+        title: "🎮 ゲームソフト・ゲーム機本体・PC",
+        ok: ["TV/携帯ゲームソフト（海外版・箱説なしも可）", "ゲーム機本体・レトロ機・PCゲーム・電子ゲーム"],
+        ng: ["オンライン専用ソフト、DLコードのみ、ネット認証未解除PCソフト、Office/OSソフト"],
+        warn: ["カセットで箱か説明書どちらかが無い場合は「(箱説なし)」で検索", "HDD初期化＆PSN/ニンテンドーID等の機器認証解除が必須"]
+      },
+      {
+        title: "🃏 トレカ・生写真・金券",
+        ok: ["トレカ、アーケード排出、生写真・チェキ、未開封パック、未使用金券（テレカ・図書カード・QUO等）"],
+        hi: ["公共配布カード"],
+        ng: ["個人情報入りカード、ルールカード、雑誌切り離しカード、使用済/00始まり/店舗発行金券"],
+        warn: ["トレカ3,000枚以上は発送前連絡必須。レアとノーマル分別（ノーマル100枚束）＆スリーブ抜き必須"]
+      },
+      {
+        title: "🧸 おもちゃ・ホビー・雑貨・グッズ",
+        ok: ["フィギュア、プラモ（組立済・ランナーのみ可）、ボドゲ、ぬいぐるみ、キャラ/ライブ雑貨・衣類"],
+        hi: ["会場限定グッズ、キャラ系香水・抱き枕カバー、食玩、ベイブレード"],
+        ng: ["キャラクター性のない一般衣類・日用品・無地紙袋", "ノーブランドぬいぐるみ、使用済プラモ工具・塗料・接着剤、ピース欠けパズル"],
+        warn: ["ぬいぐるみ50個以上は発送前連絡必須"]
+      },
+      {
+        title: "📱 家電・スマホ・ジャンク家電",
+        ok: ["スマホ・タブレット・オーディオ・カメラ・調理/理美容家電・ジャンク家電・不明コード類"],
+        hi: ["ダイソン製品、美容家電、調理家電"],
+        ng: ["大型白物家電（冷蔵庫・洗濯機・エアコン等）、技適/PSEなし、電源不可・ロック掛かり・おサイフケータイ未解除端末"],
+        warn: ["初期化＆SIM廃棄必須。水を使う家電は水抜き乾燥必須。ドローンはDIPS2.0登録抹消必須"]
+      }
+    ];
+
+    let html5QrCode = null;
+    let isScanning = false;
+    let lastScanned = "";
+    let currentSearch = { word: "", category: "", page: 1, typeLabel: "" };
+    let displayedItems = [];
+
+    function esc(str) {
+      return String(str ?? "").replace(/[&<>"']/g, s => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[s]));
+    }
+
+    function getSelectedCategory() {
+      return document.getElementById("categorySelect").value;
+    }
+
+    function getProxyUrl() {
+      return (localStorage.getItem(PROXY_KEY) || "").trim().replace(/\/+$/, "");
+    }
+
+    function buildSurugayaUrl(word, category = "", page = 1) {
+      const params = new URLSearchParams();
+      params.set("category", category || "");
+      params.set("search_word", word);
+      params.set("searchbox", "1");
+      if (page > 1) params.set("page", String(page));
+      return `${SURUGAYA_SEARCH_BASE}?${params.toString()}`;
+    }
+
+    function toAbsoluteSurugayaUrl(raw) {
+      if (!raw) return "";
+      try {
+        return new URL(raw, SURUGAYA_ORIGIN).href;
+      } catch {
+        return "";
+      }
+    }
+
+    // タイムアウト付きfetch
+    async function fetchWithTimeout(url, timeoutMs = 10000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    // 複数中継プロキシへ自動フォールバックして駿河屋HTMLを取得
+    async function fetchSurugayaHtml(word, category, page) {
+      const targetUrl = buildSurugayaUrl(word, category, page);
+      const customProxy = getProxyUrl();
+      const endpoints = [];
+
+      if (customProxy) {
+        const q = `category=${encodeURIComponent(category)}&search_word=${encodeURIComponent(word)}&page=${page}`;
+        endpoints.push({ name: "専用プロキシ", url: `${customProxy}/?${q}` });
+      }
+      // ゼロ設定で動作する公開CORSプロキシ群（自動フォールバック）
+      endpoints.push(
+        { name: "自動中継A", url: `https://corsproxy.io/?url=${encodeURIComponent(targetUrl)}` },
+        { name: "自動中継B", url: `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}` },
+        { name: "自動中継C", url: `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl)}` }
+      );
+
+      let lastErr = "接続エラー";
+      for (const ep of endpoints) {
+        try {
+          const res = await fetchWithTimeout(ep.url, 11000);
+          if (!res.ok) {
+            lastErr = `${ep.name}: HTTP ${res.status}`;
+            continue;
+          }
+          const html = await res.text();
+          // Botチェック画面や空レスポンスを除外
+          if (!html || html.length < 500) {
+            lastErr = `${ep.name}: 空レスポンス`;
+            continue;
+          }
+          if (html.includes("Just a moment") || html.includes("cf-browser-verification")) {
+            lastErr = `${ep.name}: アクセス制限`;
+            continue;
+          }
+          if (!html.includes("駿河屋") && !html.includes("買取") && !html.includes("suruga-ya")) {
+            lastErr = `${ep.name}: 想定外ページ`;
+            continue;
+          }
+          return { html, via: ep.name };
+        } catch (err) {
+          lastErr = `${ep.name}: ${err.name === "AbortError" ? "タイムアウト" : err.message}`;
+        }
+      }
+      throw new Error(lastErr);
+    }
+
+    // 駿河屋 search_buy のHTMLを堅牢にパース
+    function parseSurugayaHtml(html, currentPage = 1) {
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const fullText = (doc.body ? doc.body.textContent : "").replace(/\s+/g, " ");
+      const countMatch = fullText.match(/全\s*([0-9,]+)\s*件|([0-9,]+)\s*件中/);
+      const totalText = countMatch ? `全${countMatch[1] || countMatch[2]}件` : "";
+
+      // 1商品ごとのブロックを抽出（PC版テーブル・スマホ版カード両対応）
+      const rawCandidates = Array.from(
+        doc.querySelectorAll("table.list tr.list, tr.list, .item_box, .item, table tr, li")
+      ).filter(el => {
+        const t = el.textContent || "";
+        return (t.includes("買取価格") || t.includes("メールにてお見積り")) && t.length < 2500;
+      });
+
+      // ネストされた外側コンテナを除外し、最小単位の1商品ブロックだけ残す
+      const itemNodes = rawCandidates.filter(el => {
+        const innerMatches = rawCandidates.filter(other => other !== el && el.contains(other));
+        return innerMatches.length === 0;
+      });
+
+      const items = [];
+      const seenKeys = new Set();
+
+      for (const node of itemNodes) {
+        const text = (node.textContent || "").replace(/\s+/g, " ").trim();
+
+        // 買取価格の抽出（カンマあり/なし・メールにてお見積り対応）
+        const priceMatch =
+          text.match(/買取価格[：:\s]*([0-9,]+円|メールにてお見積り|お見積り)/) ||
+          text.match(/([0-9,]+円)/);
+        if (!priceMatch) continue;
+
+        const rawPrice = priceMatch[1];
+        const numericMatch = rawPrice.match(/([0-9,]+)円/);
+        const priceNum = numericMatch ? parseInt(numericMatch[1].replace(/,/g, ""), 10) : null;
+        const priceLabel = priceNum !== null ? `${priceNum.toLocaleString("ja-JP")}円` : rawPrice;
+
+        // 詳細リンクの抽出
+        const detailLink =
+          node.querySelector("a[href*='kaitori_detail']") ||
+          node.querySelector("td.item a[href]") ||
+          node.querySelector(".title a[href]");
+        const url = detailLink ? toAbsoluteSurugayaUrl(detailLink.getAttribute("href")) : "";
+
+        // 商品タイトルの抽出（「詳細」「カートへ」等を除外）
+        const ignoreTitles = new Set(["詳細", "カートへ", "選択する", "売却カートへ入れる", "お気に入りに追加", "画像"]);
+        let title = "";
+        const titleSelectors = [".title a", ".title", "h2", "h3", "td.item a", "a[href*='kaitori_detail']", "strong"];
+        for (const sel of titleSelectors) {
+          for (const el of node.querySelectorAll(sel)) {
+            const candidate = (el.textContent || "").replace(/\s+/g, " ").trim();
+            if (candidate && candidate.length >= 2 && !ignoreTitles.has(candidate) && !candidate.startsWith("買取価格")) {
+              title = candidate;
+              break;
+            }
+          }
+          if (title) break;
+        }
+        if (!title) {
+          // テキストから「発売日：」等の手前を切り出すフォールバック
+          title = text
+            .split(/発売日[：:]|型番[：:]|JANコード[：:]|買取価格[：:]/)[0]
+            .replace(/選択する|詳細|カートへ/g, "")
+            .trim();
+        }
+        if (!title || title.length < 2) continue;
+
+        const dedupeKey = `${title}__${priceLabel}__${url}`;
+        if (seenKeys.has(dedupeKey)) continue;
+        seenKeys.add(dedupeKey);
+
+        // サムネイル画像
+        let img = "";
+        for (const imgEl of node.querySelectorAll("img")) {
+          const src = imgEl.getAttribute("data-src") || imgEl.getAttribute("data-original") || imgEl.getAttribute("src") || "";
+          if (!src || /btn_|icon_|spacer|blank|cart|arrow/i.test(src)) continue;
+          img = toAbsoluteSurugayaUrl(src);
+          if (img) break;
+        }
+
+        // メタ情報（発売日・型番・JAN）
+        const relMatch = text.match(/発売日[：:\s]*([0-9\/\-]+)/);
+        const katabanMatch = text.match(/型番[：:\s]*([A-Za-z0-9\-_]+)/);
+        const janMatch = text.match(/JAN(?:コード)?[：:\s]*([0-9]{8,14})/);
+        const metaParts = [];
+        if (katabanMatch) metaParts.push(`型番: ${katabanMatch[1]}`);
+        if (janMatch) metaParts.push(`JAN: ${janMatch[1]}`);
+        if (relMatch) metaParts.push(`発売: ${relMatch[1]}`);
+
+        items.push({
+          title,
+          priceLabel,
+          priceNum,
+          meta: metaParts.join(" / "),
+          url,
+          img
+        });
+      }
+
+      // 次ページの有無判定
+      const nextPageNum = currentPage + 1;
+      const hasNext = Array.from(doc.querySelectorAll("a[href*='page=']")).some(a => {
+        const href = a.getAttribute("href") || "";
+        const txt = (a.textContent || "").trim();
+        return href.includes(`page=${nextPageNum}`) || txt.includes("次へ") || txt === "»";
+      });
+
+      return { items, totalText, hasNext };
+    }
+
+    // ページ遷移なしで画面内に検索結果を取得・表示
+    async function runLiveSearch(word, typeLabel, options = {}) {
+      const cleaned = word.trim();
+      if (!cleaned) return;
+      const category = options.category !== undefined ? options.category : getSelectedCategory();
+      const page = options.page || 1;
+      const append = Boolean(options.append);
+
+      currentSearch = { word: cleaned, category, page, typeLabel };
+      if (!append) {
+        saveHistory(cleaned, typeLabel, category);
+        displayedItems = [];
+      }
+
+      const card = document.getElementById("liveResultCard");
+      const status = document.getElementById("liveStatus");
+      const listEl = document.getElementById("liveResultList");
+      const officialLink = document.getElementById("liveOfficialLink");
+      const loadMoreBtn = document.getElementById("loadMoreBtn");
+
+      const officialUrl = buildSurugayaUrl(cleaned, category, 1);
+      card.style.display = "block";
+      officialLink.href = officialUrl;
+      loadMoreBtn.style.display = "none";
+
+      if (!append) {
+        listEl.innerHTML = "";
+        card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+      status.innerHTML = `<span><span class="spinner"></span>「${esc(cleaned)}」（${esc(CATEGORY_NAMES[category] || "全商品")}）を取得中...</span>`;
+
+      try {
+        const { html, via } = await fetchSurugayaHtml(cleaned, category, page);
+        const parsed = parseSurugayaHtml(html, page);
+
+        if (!parsed.items.length && !append) {
+          status.innerHTML = `<span>該当する買取商品が見つかりませんでした（${esc(via)}）。キーワードや型番を変えてお試しください。</span>`;
+          return;
+        }
+
+        const startIdx = displayedItems.length;
+        displayedItems = displayedItems.concat(parsed.items);
+
+        status.innerHTML = `
+          <span><strong>「${esc(cleaned)}」</strong> ${esc(parsed.totalText)}（${displayedItems.length}件表示）</span>
+          <span style="font-size:11px;">取得元: ${esc(via)}</span>
+        `;
+
+        const htmlChunk = parsed.items.map((it, offset) => {
+          const idx = startIdx + offset;
+          const thumbHtml = it.img
+            ? `<img class="result-thumb" src="${esc(it.img)}" alt="" loading="lazy" onerror="this.style.display='none'" />`
+            : `<div class="result-thumb empty">NO IMG</div>`;
+          const priceClass = it.priceNum === null ? "result-price estimate" : "result-price";
+
+          return `
+            <div class="result-item">
+              ${thumbHtml}
+              <div class="result-body">
+                <div class="result-title">${esc(it.title)}</div>
+                ${it.meta ? `<div class="result-meta">${esc(it.meta)}</div>` : ""}
+                <div class="result-footer">
+                  <div class="${priceClass}">${esc(it.priceLabel)}</div>
+                  <div class="result-actions">
+                    <button class="mini-btn mini-add" type="button" data-action="add-cart" data-idx="${idx}">＋ 見積に追加</button>
+                    ${it.url ? `<a class="mini-btn mini-del" href="${esc(it.url)}" target="_blank" rel="noopener">詳細</a>` : ""}
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        if (append) {
+          listEl.insertAdjacentHTML("beforeend", htmlChunk);
+        } else {
+          listEl.innerHTML = htmlChunk;
+        }
+
+        loadMoreBtn.style.display = parsed.hasNext ? "block" : "none";
+      } catch (err) {
+        status.innerHTML = `
+          <span style="color:var(--danger);">
+            画面内取得に失敗しました（${esc(err.message)}）。<br>
+            「再取得」を押すか、下部の「⚙ ライブ取得プロキシ設定」で専用プロキシを設定してください（右上の「公式で開く」も利用できます）。
+          </span>
+        `;
+      }
+    }
+
+    // 結果リスト内の「＋見積に追加」クリック処理（イベント委譲）
+    document.getElementById("liveResultList").addEventListener("click", e => {
+      const btn = e.target.closest("[data-action='add-cart']");
+      if (!btn) return;
+      const item = displayedItems[Number(btn.dataset.idx)];
+      if (!item) return;
+      addToCart(item);
+      btn.textContent = "✓ 追加済";
+      setTimeout(() => { btn.textContent = "＋ 見積に追加"; }, 900);
+    });
+
+    document.getElementById("liveRetryBtn").addEventListener("click", () => {
+      if (currentSearch.word) {
+        runLiveSearch(currentSearch.word, currentSearch.typeLabel, { category: currentSearch.category, page: 1 });
+      }
+    });
+
+    document.getElementById("loadMoreBtn").addEventListener("click", () => {
+      if (currentSearch.word) {
+        runLiveSearch(currentSearch.word, currentSearch.typeLabel, {
+          category: currentSearch.category,
+          page: currentSearch.page + 1,
+          append: true
+        });
+      }
+    });
+
+    // タブ切替
+    function switchTab(target) {
+      if (target !== "barcode" && isScanning) stopScanner();
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === target));
+      document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === `panel-${target}`));
+    }
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+    document.getElementById("openCartTabBtn").addEventListener("click", () => {
+      switchTab("cart");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    // バーコードスキャナー
+    async function startScanner() {
+      if (typeof Html5Qrcode === "undefined") {
+        alert("バーコード読取ライブラリの読み込みに失敗しました。通信環境を確認してください。");
+        return;
+      }
+      if (!html5QrCode) html5QrCode = new Html5Qrcode("reader");
+      const config = {
+        fps: 10,
+        qrbox: { width: 260, height: 110 },
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E,
+          Html5QrcodeSupportedFormats.CODE_128
+        ]
+      };
+      try {
+        await html5QrCode.start({ facingMode: "environment" }, config, onScanSuccess);
+        isScanning = true;
+        document.getElementById("startScanBtn").style.display = "none";
+        document.getElementById("stopScanBtn").style.display = "block";
+      } catch (err) {
+        alert("カメラを起動できませんでした。HTTPS（GitHub Pages）でアクセスしているか、カメラ権限を確認してください。\n" + err);
+      }
+    }
+
+    async function stopScanner() {
+      if (html5QrCode && isScanning) {
+        try { await html5QrCode.stop(); } catch (e) {}
+      }
+      isScanning = false;
+      document.getElementById("startScanBtn").style.display = "block";
+      document.getElementById("stopScanBtn").style.display = "none";
+    }
+
+    function onScanSuccess(decodedText) {
+      const code = decodedText.trim();
+      if (document.getElementById("ignoreBook192").checked && code.startsWith("192")) return;
+      if (code === lastScanned) return;
+      lastScanned = code;
+      if (navigator.vibrate) navigator.vibrate(80);
+
+      document.getElementById("scannedCode").textContent = code;
+      document.getElementById("scanResultBox").style.display = "block";
+      stopScanner();
+
+      if (document.getElementById("autoSearchOnScan").checked) {
+        runLiveSearch(code, "バーコード");
+      } else {
+        saveHistory(code, "バーコード", getSelectedCategory());
+      }
+    }
+
+    document.getElementById("startScanBtn").addEventListener("click", () => { lastScanned = ""; startScanner(); });
+    document.getElementById("stopScanBtn").addEventListener("click", stopScanner);
+    document.getElementById("scanSearchBtn").addEventListener("click", () => {
+      runLiveSearch(document.getElementById("scannedCode").textContent, "バーコード");
+    });
+    document.getElementById("scanCopyBtn").addEventListener("click", async () => {
+      const code = document.getElementById("scannedCode").textContent;
+      await navigator.clipboard.writeText(code);
+      alert("コピーしました: " + code);
+    });
+
+    // JAN / 型番 / キーワード送信
+    document.getElementById("form-jan").addEventListener("submit", e => {
+      e.preventDefault();
+      const digits = document.getElementById("input-jan").value.replace(/[^0-9]/g, "");
+      if (digits) runLiveSearch(digits, "JAN/ISBN");
+    });
+
+    document.getElementById("form-model").addEventListener("submit", e => {
+      e.preventDefault();
+      const normalized = document.getElementById("input-model").value
+        .replace(/[Ａ-Ｚａ-ｚ０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
+        .replace(/[\s ]+/g, "")
+        .toUpperCase();
+      if (normalized) runLiveSearch(normalized, "型番");
+    });
+
+    document.querySelectorAll(".q-chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        const input = document.getElementById("input-keyword");
+        const add = chip.dataset.append;
+        if (!input.value.includes(add.trim())) input.value = (input.value.trim() + add).trim();
+        input.focus();
+      });
+    });
+
+    document.getElementById("form-keyword").addEventListener("submit", e => {
+      e.preventDefault();
+      const word = document.getElementById("input-keyword").value.trim();
+      if (word) runLiveSearch(word, "キーワード");
+    });
+
+    // 見積リスト（合計計算）
+    const getCart = () => JSON.parse(localStorage.getItem(CART_KEY) || "[]");
+    const saveCart = list => { localStorage.setItem(CART_KEY, JSON.stringify(list)); renderCart(); };
+
+    function addToCart(item) {
+      const list = getCart();
+      const existing = list.find(x => x.title === item.title && x.priceLabel === item.priceLabel);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        list.unshift({
+          id: Date.now() + Math.random(),
+          title: item.title,
+          priceLabel: item.priceLabel,
+          priceNum: item.priceNum,
+          meta: item.meta || "",
+          url: item.url || "",
+          qty: 1
+        });
+      }
+      saveCart(list);
+    }
+
+    function renderCart() {
+      const list = getCart();
+      const totalQty = list.reduce((s, i) => s + i.qty, 0);
+      const totalYen = list.reduce((s, i) => s + (i.priceNum ? i.priceNum * i.qty : 0), 0);
+      const estCount = list.reduce((s, i) => s + (i.priceNum === null ? i.qty : 0), 0);
+      const estNote = estCount ? `（うち要見積 ${estCount}点）` : "";
+
+      document.getElementById("cartSummaryBox").textContent =
+        `合計：${totalYen.toLocaleString("ja-JP")}円（${totalQty}点）${estNote}`;
+
+      const bar = document.getElementById("cartBar");
+      bar.classList.toggle("show", totalQty > 0);
+      document.getElementById("cartBarSum").textContent = `見積合計：${totalYen.toLocaleString("ja-JP")}円`;
+      document.getElementById("cartBarSub").textContent = `${totalQty}点${estNote}`;
+
+      const box = document.getElementById("cartList");
+      if (!list.length) {
+        box.innerHTML = `<p class="hint">検索結果から「＋ 見積に追加」を押すとここに集計されます。</p>`;
+        return;
+      }
+      box.innerHTML = list.map((it, idx) => `
+        <div class="list-item">
+          <div style="flex:1;min-width:0;">
+            <div class="list-text">${esc(it.title)}</div>
+            <div class="list-meta">${esc(it.priceLabel)} × ${it.qty} ${it.meta ? " / " + esc(it.meta) : ""}</div>
+          </div>
+          <div style="display:flex;gap:4px;align-items:center;">
+            <button class="mini-btn mini-del" type="button" data-cart-op="dec" data-idx="${idx}">－</button>
+            <button class="mini-btn mini-del" type="button" data-cart-op="inc" data-idx="${idx}">＋</button>
+            <button class="mini-btn mini-del" type="button" data-cart-op="del" data-idx="${idx}">×</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    document.getElementById("cartList").addEventListener("click", e => {
+      const btn = e.target.closest("[data-cart-op]");
+      if (!btn) return;
+      const list = getCart();
+      const idx = Number(btn.dataset.idx);
+      const op = btn.dataset.cartOp;
+      if (!list[idx]) return;
+      if (op === "inc") list[idx].qty += 1;
+      else if (op === "dec") {
+        list[idx].qty -= 1;
+        if (list[idx].qty <= 0) list.splice(idx, 1);
+      } else if (op === "del") {
+        list.splice(idx, 1);
+      }
+      saveCart(list);
+    });
+
+    document.getElementById("clearCartBtn").addEventListener("click", () => {
+      if (confirm("見積リストを空にしますか？")) saveCart([]);
+    });
+
+    document.getElementById("copyCartBtn").addEventListener("click", async () => {
+      const list = getCart();
+      if (!list.length) return alert("見積リストが空です。");
+      const totalYen = list.reduce((s, i) => s + (i.priceNum ? i.priceNum * i.qty : 0), 0);
+      const lines = list.map(i => `${i.title} | ${i.priceLabel} x${i.qty}${i.meta ? " | " + i.meta : ""}`);
+      lines.push(`--- 合計: ${totalYen.toLocaleString("ja-JP")}円 ---`);
+      await navigator.clipboard.writeText(lines.join("\n"));
+      alert("見積リストをコピーしました。");
+    });
+
+    // 手動メモ
+    const getManualList = () => JSON.parse(localStorage.getItem(MANUAL_KEY) || "[]");
+    const saveManualList = list => { localStorage.setItem(MANUAL_KEY, JSON.stringify(list)); renderManualList(); };
+
+    document.getElementById("form-manual").addEventListener("submit", e => {
+      e.preventDefault();
+      const title = document.getElementById("manual-title").value.trim();
+      const code = document.getElementById("manual-code").value.trim();
+      const note = document.getElementById("manual-note").value.trim();
+      if (!title) return;
+      const list = getManualList();
+      list.unshift({ id: Date.now(), title, code, note });
+      saveManualList(list);
+      e.target.reset();
+    });
+
+    function renderManualList() {
+      const box = document.getElementById("manualList");
+      const list = getManualList();
+      if (!list.length) { box.innerHTML = `<p class="hint">手動メモはまだありません。</p>`; return; }
+      box.innerHTML = list.map((item, idx) => `
+        <div class="list-item">
+          <div>
+            <div class="list-text">${esc(item.title)}</div>
+            <div class="list-meta">${esc([item.code, item.note].filter(Boolean).join(" / "))}</div>
+          </div>
+          <div style="display:flex;gap:4px;">
+            <button class="mini-btn mini-search" type="button" data-manual-op="search" data-idx="${idx}">価格検索</button>
+            <button class="mini-btn mini-del" type="button" data-manual-op="del" data-idx="${idx}">削除</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    document.getElementById("manualList").addEventListener("click", e => {
+      const btn = e.target.closest("[data-manual-op]");
+      if (!btn) return;
+      const list = getManualList();
+      const item = list[Number(btn.dataset.idx)];
+      if (!item) return;
+      if (btn.dataset.manualOp === "search") {
+        runLiveSearch(item.code || item.title, "手動メモ");
+      } else {
+        list.splice(Number(btn.dataset.idx), 1);
+        saveManualList(list);
+      }
+    });
+
+    // お売り頂けるものガイド
+    function renderGuide(keyword = "") {
+      const q = keyword.trim().toLowerCase();
+      const container = document.getElementById("guideAccordion");
+      const filtered = GUIDE_DATA.filter(cat => {
+        if (!q) return true;
+        return [cat.title, ...(cat.ok||[]), ...(cat.hi||[]), ...(cat.ng||[]), ...(cat.warn||[])].join(" ").toLowerCase().includes(q);
+      });
+      if (!filtered.length) {
+        container.innerHTML = `<p class="hint">「${esc(keyword)}」に一致する項目は見つかりませんでした。</p>`;
+        return;
+      }
+      container.innerHTML = filtered.map(cat => {
+        const mk = arr => `<ul>${arr.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+        return `
+          <details class="guide-cat" ${q ? "open" : ""}>
+            <summary>${esc(cat.title)}</summary>
+            <div class="guide-body">
+              ${cat.ok ? `<div class="guide-box box-ok"><span class="box-title">〇 買取可</span>${mk(cat.ok)}</div>` : ""}
+              ${cat.hi ? `<div class="guide-box box-hi"><span class="box-title">★ 高価買取中</span>${mk(cat.hi)}</div>` : ""}
+              ${cat.ng ? `<div class="guide-box box-ng"><span class="box-title">× 買取不可</span>${mk(cat.ng)}</div>` : ""}
+              ${cat.warn ? `<div class="guide-box box-warn"><span class="box-title">⚠ 注意・事前準備</span>${mk(cat.warn)}</div>` : ""}
+            </div>
+          </details>
+        `;
+      }).join("");
+    }
+    document.getElementById("guideSearch").addEventListener("input", e => renderGuide(e.target.value));
+
+    // 検索履歴
+    const getHistory = () => JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+    function saveHistory(word, type, category = "") {
+      let list = getHistory().filter(i => !(i.word === word && i.category === category));
+      list.unshift({
+        word, type, category,
+        time: new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })
+      });
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 25)));
+      renderHistory();
+    }
+    function renderHistory() {
+      const box = document.getElementById("historyList");
+      const list = getHistory();
+      if (!list.length) { box.innerHTML = `<p class="hint">まだ履歴はありません。</p>`; return; }
+      box.innerHTML = list.map((item, idx) => `
+        <div class="list-item">
+          <div>
+            <div class="list-meta">${esc(item.type)}・${esc(CATEGORY_NAMES[item.category] || "全商品")}・${esc(item.time)}</div>
+            <div class="list-text">${esc(item.word)}</div>
+          </div>
+          <button class="mini-btn mini-search" type="button" data-hist-idx="${idx}">価格取得</button>
+        </div>
+      `).join("");
+    }
+    document.getElementById("historyList").addEventListener("click", e => {
+      const btn = e.target.closest("[data-hist-idx]");
+      if (!btn) return;
+      const item = getHistory()[Number(btn.dataset.histIdx)];
+      if (item) runLiveSearch(item.word, item.type, { category: item.category || "" });
+    });
+    document.getElementById("clearHistoryBtn").addEventListener("click", () => {
+      localStorage.removeItem(HISTORY_KEY);
+      renderHistory();
+    });
+
+    // プロキシ設定
+    function syncProxyUi() {
+      const url = getProxyUrl();
+      document.getElementById("proxyUrlInput").value = url;
+      document.getElementById("proxyStatusBadge").textContent = url ? "専用プロキシON" : "自動中継ON";
+    }
+    document.getElementById("saveProxyBtn").addEventListener("click", () => {
+      const val = document.getElementById("proxyUrlInput").value.trim().replace(/\/+$/, "");
+      if (!val.startsWith("http")) return alert("https:// から始まるURLを入力してください。");
+      localStorage.setItem(PROXY_KEY, val);
+      syncProxyUi();
+      alert("専用プロキシを保存しました。");
+    });
+    document.getElementById("clearProxyBtn").addEventListener("click", () => {
+      localStorage.removeItem(PROXY_KEY);
+      syncProxyUi();
+      alert("自動中継モードに戻しました。");
+    });
+
+    // 初期描画
+    syncProxyUi();
+    renderGuide();
+    renderHistory();
+    renderManualList();
+    renderCart();
+  </script>
+</body>
+</html>
