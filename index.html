@@ -205,36 +205,145 @@
       word-break: break-all;
     }
 
-    /* 写真検索パネル */
-    .photo-preview-wrap {
+    /* ★ 写真検索＆ドラッグトリミングUI */
+    .photo-workspace {
       display: none;
-      position: relative;
-      background: #111;
-      border-radius: 10px;
-      overflow: hidden;
       margin-top: 10px;
+    }
+    .photo-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+    .crop-mode-badge {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 99px;
+      background: #f1f3f5;
+      color: #444;
+    }
+    .crop-mode-badge.active {
+      background: #fff3cd;
+      color: #8a5600;
+      border: 1px solid #f5d07a;
+    }
+    .photo-tool-btns {
+      display: flex;
+      gap: 5px;
+    }
+    .photo-preview-wrap {
+      background: #141817;
+      border-radius: 10px;
+      padding: 6px;
+      text-align: center;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .photo-stage {
+      position: relative;
+      display: inline-block;
+      max-width: 100%;
+      line-height: 0;
+      overflow: hidden;
+      border-radius: 6px;
+      touch-action: none; /* 指ドラッグ時のページスクロール防止 */
+    }
+    .photo-stage img {
+      display: block;
+      max-width: 100%;
+      max-height: 360px;
+      width: auto;
+      height: auto;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+    .crop-overlay {
+      position: absolute;
+      inset: 0;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .crop-box {
+      display: none;
+      position: absolute;
+      border: 2px solid #00e5a0;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.56);
+      cursor: move;
+      touch-action: none;
+    }
+    .crop-box::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(to right, rgba(255,255,255,0.22) 1px, transparent 1px) 33.3% 0 / 33.4% 100% repeat-x,
+        linear-gradient(to bottom, rgba(255,255,255,0.22) 1px, transparent 1px) 0 33.3% / 100% 33.4% repeat-y;
+      pointer-events: none;
+    }
+    /* 四隅のタッチしやすいリサイズハンドル */
+    .crop-handle {
+      position: absolute;
+      width: 26px;
+      height: 26px;
+      touch-action: none;
+      z-index: 5;
+    }
+    .crop-handle::before {
+      content: "";
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      background: #00e5a0;
+      border: 2px solid #00382a;
+      border-radius: 3px;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+    .crop-handle.nw { top: -13px; left: -13px; cursor: nwse-resize; }
+    .crop-handle.ne { top: -13px; right: -13px; cursor: nesw-resize; }
+    .crop-handle.sw { bottom: -13px; left: -13px; cursor: nesw-resize; }
+    .crop-handle.se { bottom: -13px; right: -13px; cursor: nwse-resize; }
+
+    .crop-guide-caption {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin: 6px 0 0;
       text-align: center;
     }
-    .photo-preview-wrap img {
-      max-width: 100%;
-      max-height: 260px;
-      display: block;
-      margin: 0 auto;
+    .crop-preview-bar {
+      display: none;
+      margin-top: 8px;
+      padding: 8px 10px;
+      background: #f8faf9;
+      border: 1px solid var(--ok-border);
+      border-radius: 8px;
+      align-items: center;
+      gap: 10px;
+    }
+    .crop-preview-bar.show { display: flex; }
+    .crop-preview-thumb {
+      max-width: 110px;
+      max-height: 58px;
       object-fit: contain;
+      border: 1px solid #cfd8d5;
+      border-radius: 4px;
+      background: #fff;
+      flex-shrink: 0;
     }
-    .photo-clear-btn {
-      position: absolute;
-      top: 8px;
-      right: 8px;
-      background: rgba(0,0,0,0.7);
-      color: #fff;
-      border: none;
-      border-radius: 99px;
-      padding: 4px 10px;
-      font-size: 12px;
+    .crop-preview-info {
+      font-size: 11.5px;
+      color: #0b6e4f;
       font-weight: 700;
-      cursor: pointer;
+      line-height: 1.4;
+      flex: 1;
     }
+
     .photo-action-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -691,7 +800,7 @@
       </div>
     </div>
 
-    <!-- 2. ★写真から検索（カメラ撮影 / アルバム選択） -->
+    <!-- 2. ★写真から検索（カメラ撮影 / アルバム / 指ドラッグ切り抜き対応） -->
     <div id="panel-photo" class="card panel">
       <div class="row" style="margin-top:0;">
         <button id="photoCameraBtn" class="btn btn-primary" type="button">📷 カメラで撮る</button>
@@ -701,25 +810,54 @@
       <input id="photoGalleryInput" type="file" accept="image/*" style="display:none;" />
 
       <label class="check-row" style="margin-top:10px;">
-        <input type="checkbox" id="photoAutoAnalyze" checked />
-        撮影後に自動で解析する（バーコード → AI / 文字OCR）
+        <input type="checkbox" id="photoAutoAnalyze" />
+        撮影直後に自動で全体解析する（切り抜いてから解析したい場合はOFF）
       </label>
       <p class="hint">
-        バーコード・背表紙の型番・パッケージ文字を写真から自動解析します。フィギュア等バーコードがない商品は下の「✨ AI商品特定」または「📤 レンズ等へ共有」が便利です。
+        撮影した写真の<strong>型番・文字・バーコード部分だけを指でドラッグして囲む</strong>と、切り抜き範囲だけで高精度に OCR / AI 特定できます。
       </p>
 
-      <!-- 撮影した写真のプレビュー -->
-      <div id="photoPreviewWrap" class="photo-preview-wrap">
-        <img id="photoPreviewImg" alt="撮影した商品写真" />
-        <button id="photoClearBtn" class="photo-clear-btn" type="button">× 消去</button>
-      </div>
+      <!-- 写真ワークスペース（ドラッグ切り抜き＋ツールバー） -->
+      <div id="photoWorkspace" class="photo-workspace">
+        <div class="photo-toolbar">
+          <span id="cropModeBadge" class="crop-mode-badge">対象：写真全体</span>
+          <div class="photo-tool-btns">
+            <button id="photoRotateBtn" class="mini-btn mini-del" type="button">↻ 90°回転</button>
+            <button id="cropResetBtn" class="mini-btn mini-del" type="button" style="display:none;">🔄 全体に戻す</button>
+            <button id="photoClearBtn" class="mini-btn mini-del" type="button">× 消去</button>
+          </div>
+        </div>
 
-      <!-- 写真に対する解析アクション -->
-      <div id="photoActionRow" class="photo-action-grid" style="display:none;">
-        <button id="photoBarcodeBtn" class="btn btn-sub" type="button">📊 バーコード読取</button>
-        <button id="photoOcrBtn" class="btn btn-sub" type="button">🔤 文字・型番OCR</button>
-        <button id="photoAiBtn" class="btn btn-ai" type="button">✨ AI商品特定</button>
-        <button id="photoShareBtn" class="btn btn-sub" type="button">📤 レンズ等へ共有</button>
+        <div class="photo-preview-wrap">
+          <div id="photoStage" class="photo-stage">
+            <img id="photoPreviewImg" alt="撮影した商品写真" />
+            <div id="cropOverlay" class="crop-overlay">
+              <div id="cropBox" class="crop-box">
+                <div class="crop-handle nw" data-handle="nw"></div>
+                <div class="crop-handle ne" data-handle="ne"></div>
+                <div class="crop-handle sw" data-handle="sw"></div>
+                <div class="crop-handle se" data-handle="se"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="crop-guide-caption">👆 文字・型番を指でなぞって囲む（枠内ドラッグで移動／四隅で調整）</p>
+
+        <!-- 切り抜きプレビュー帯 -->
+        <div id="cropPreviewBar" class="crop-preview-bar">
+          <img id="cropPreviewThumb" class="crop-preview-thumb" alt="切り抜きプレビュー" />
+          <div id="cropPreviewInfo" class="crop-preview-info">
+            ✂ 選択範囲を切り抜き中<br>下のボタンで、この範囲だけを解析します
+          </div>
+        </div>
+
+        <!-- 解析アクションボタン（選択範囲の有無でラベル自動変化） -->
+        <div class="photo-action-grid">
+          <button id="photoOcrBtn" class="btn btn-primary" type="button">🔤 文字・型番OCR</button>
+          <button id="photoAiBtn" class="btn btn-ai" type="button">✨ AI商品特定</button>
+          <button id="photoBarcodeBtn" class="btn btn-sub" type="button">📊 バーコード読取</button>
+          <button id="photoShareBtn" class="btn btn-sub" type="button">📤 レンズ等へ共有</button>
+        </div>
       </div>
 
       <!-- 解析ステータス -->
@@ -737,7 +875,6 @@
         <div id="photoCompareRow" class="compare-row"></div>
       </div>
 
-      <!-- html5-qrcode 写真読取用の画面外コンテナ -->
       <div id="photoQrTemp" class="photo-qr-offscreen"></div>
     </div>
 
@@ -1027,12 +1164,10 @@
     let displayedItems = [];
     let toastTimer = null;
 
-    // 写真検索用の保持状態
+    // ★ 写真＆トリミング状態（sourceCanvasに高解像度画像を保持し、何度でも非破壊切り抜き）
     let photoState = {
-      origFile: null,
-      jpegFile: null,
-      base64: "",
-      previewUrl: ""
+      sourceCanvas: null,
+      crop: null // { x, y, w, h } 正規化座標 0..1（null = 写真全体）
     };
 
     function esc(str) {
@@ -1415,7 +1550,7 @@
     });
 
     // =========================================
-    // ★ 写真検索（カメラ撮影 / アルバム / バーコード / OCR / AI）
+    // ★ 写真検索 ＆ 指ドラッグ切り抜き（トリミング）
     // =========================================
     function setPhotoStatus(htmlText, isLoading = false) {
       const box = document.getElementById("photoStatus");
@@ -1423,14 +1558,14 @@
       box.innerHTML = isLoading ? `<span class="spinner"></span>${htmlText}` : htmlText;
     }
 
-    // iOS HEICや超高解像度写真を安全なJPEG(最大1400px)へ変換
-    function preparePhotoFile(file) {
+    // 元画像を最大1800pxのCanvasとして保持（切り抜き後も文字が鮮明）
+    function loadImageToCanvas(file) {
       return new Promise((resolve, reject) => {
         const objUrl = URL.createObjectURL(file);
         const img = new Image();
         img.onload = () => {
           try {
-            const maxDim = 1400;
+            const maxDim = 1800;
             let { width, height } = img;
             if (width > maxDim || height > maxDim) {
               const scale = maxDim / Math.max(width, height);
@@ -1440,17 +1575,9 @@
             const canvas = document.createElement("canvas");
             canvas.width = width;
             canvas.height = height;
-            const ctx = canvas.getContext("2d");
-            ctx.drawImage(img, 0, 0, width, height);
-
-            const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
-            const base64 = dataUrl.split(",")[1] || "";
-            canvas.toBlob(blob => {
-              URL.revokeObjectURL(objUrl);
-              if (!blob) return reject(new Error("画像変換に失敗しました"));
-              const jpegFile = new File([blob], "photo_search.jpg", { type: "image/jpeg" });
-              resolve({ jpegFile, base64, dataUrl });
-            }, "image/jpeg", 0.88);
+            canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+            URL.revokeObjectURL(objUrl);
+            resolve(canvas);
           } catch (err) {
             URL.revokeObjectURL(objUrl);
             reject(err);
@@ -1463,6 +1590,248 @@
         img.src = objUrl;
       });
     }
+
+    // 現在の選択範囲（なければ全体）を切り抜いた JPEG File / base64 / dataUrl を生成
+    function buildWorkingImage({ forOcr = false, maxDim = 1400 } = {}) {
+      return new Promise((resolve, reject) => {
+        const src = photoState.sourceCanvas;
+        if (!src) return reject(new Error("写真が読み込まれていません"));
+
+        const c = photoState.crop;
+        const sx = c ? Math.round(c.x * src.width) : 0;
+        const sy = c ? Math.round(c.y * src.height) : 0;
+        const sw = c ? Math.max(8, Math.round(c.w * src.width)) : src.width;
+        const sh = c ? Math.max(8, Math.round(c.h * src.height)) : src.height;
+
+        let outW = sw;
+        let outH = sh;
+
+        // OCR時は小さな切り抜き文字を拡大して認識精度を向上
+        if (forOcr && c && Math.max(outW, outH) < 900) {
+          const up = Math.min(2.6, 900 / Math.max(outW, outH));
+          outW = Math.round(outW * up);
+          outH = Math.round(outH * up);
+        } else if (Math.max(outW, outH) > maxDim) {
+          const down = maxDim / Math.max(outW, outH);
+          outW = Math.round(outW * down);
+          outH = Math.round(outH * down);
+        }
+
+        // OCR時は文字が端に張り付かないよう白余白を付与
+        const pad = forOcr && c ? 18 : 0;
+        const out = document.createElement("canvas");
+        out.width = outW + pad * 2;
+        out.height = outH + pad * 2;
+        const ctx = out.getContext("2d");
+
+        if (pad > 0) {
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, out.width, out.height);
+        }
+        if (forOcr) {
+          ctx.filter = "contrast(1.18) saturate(0.2)";
+        }
+        ctx.drawImage(src, sx, sy, sw, sh, pad, pad, outW, outH);
+
+        const dataUrl = out.toDataURL("image/jpeg", 0.92);
+        const base64 = dataUrl.split(",")[1] || "";
+        out.toBlob(blob => {
+          if (!blob) return reject(new Error("切り抜き画像の生成に失敗しました"));
+          const file = new File([blob], c ? "cropped_search.jpg" : "photo_search.jpg", { type: "image/jpeg" });
+          resolve({ file, base64, dataUrl, width: outW, height: outH, isCropped: Boolean(c) });
+        }, "image/jpeg", 0.92);
+      });
+    }
+
+    // 選択枠の描画とボタンラベルの連動更新
+    function updateCropUi(refreshPreview = false) {
+      const box = document.getElementById("cropBox");
+      const badge = document.getElementById("cropModeBadge");
+      const resetBtn = document.getElementById("cropResetBtn");
+      const previewBar = document.getElementById("cropPreviewBar");
+      const ocrBtn = document.getElementById("photoOcrBtn");
+      const aiBtn = document.getElementById("photoAiBtn");
+      const bcBtn = document.getElementById("photoBarcodeBtn");
+
+      const c = photoState.crop;
+      if (!c) {
+        box.style.display = "none";
+        badge.textContent = "対象：写真全体";
+        badge.classList.remove("active");
+        resetBtn.style.display = "none";
+        previewBar.classList.remove("show");
+        ocrBtn.textContent = "🔤 文字・型番OCR";
+        aiBtn.textContent = "✨ AI商品特定";
+        bcBtn.textContent = "📊 バーコード読取";
+        return;
+      }
+
+      box.style.display = "block";
+      box.style.left = `${c.x * 100}%`;
+      box.style.top = `${c.y * 100}%`;
+      box.style.width = `${c.w * 100}%`;
+      box.style.height = `${c.h * 100}%`;
+
+      badge.textContent = "✂ 範囲選択中（切抜のみ解析）";
+      badge.classList.add("active");
+      resetBtn.style.display = "inline-block";
+      ocrBtn.textContent = "✂ 選択範囲でOCR";
+      aiBtn.textContent = "✨ 選択範囲でAI特定";
+      bcBtn.textContent = "📊 選択範囲バーコード";
+
+      if (refreshPreview && photoState.sourceCanvas) {
+        const src = photoState.sourceCanvas;
+        const sx = Math.round(c.x * src.width);
+        const sy = Math.round(c.y * src.height);
+        const sw = Math.max(8, Math.round(c.w * src.width));
+        const sh = Math.max(8, Math.round(c.h * src.height));
+        const tmp = document.createElement("canvas");
+        const scale = Math.min(1, 320 / Math.max(sw, sh));
+        tmp.width = Math.max(1, Math.round(sw * scale));
+        tmp.height = Math.max(1, Math.round(sh * scale));
+        tmp.getContext("2d").drawImage(src, sx, sy, sw, sh, 0, 0, tmp.width, tmp.height);
+        document.getElementById("cropPreviewThumb").src = tmp.toDataURL("image/jpeg", 0.85);
+        document.getElementById("cropPreviewInfo").innerHTML =
+          `✂ 切抜サイズ：${sw} × ${sh}px<br>この範囲だけを OCR / AI で解析します`;
+        previewBar.classList.add("show");
+      }
+    }
+
+    // 指ドラッグ／マウスドラッグで範囲選択・移動・リサイズ
+    (function setupCropGestures() {
+      const overlay = document.getElementById("cropOverlay");
+      const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+      const MIN_RATIO = 0.04;
+
+      let drag = null;
+
+      function getNormPoint(e) {
+        const rect = overlay.getBoundingClientRect();
+        if (!rect.width || !rect.height) return { x: 0, y: 0, rect };
+        return {
+          x: clamp((e.clientX - rect.left) / rect.width, 0, 1),
+          y: clamp((e.clientY - rect.top) / rect.height, 0, 1),
+          rect
+        };
+      }
+
+      overlay.addEventListener("pointerdown", e => {
+        if (!photoState.sourceCanvas) return;
+        e.preventDefault();
+        overlay.setPointerCapture(e.pointerId);
+
+        const pt = getNormPoint(e);
+        const handleEl = e.target.closest(".crop-handle");
+        const boxEl = e.target.closest("#cropBox");
+
+        if (handleEl && photoState.crop) {
+          drag = {
+            mode: "resize",
+            handle: handleEl.dataset.handle,
+            startX: pt.x,
+            startY: pt.y,
+            init: { ...photoState.crop },
+            pointerId: e.pointerId
+          };
+        } else if (boxEl && photoState.crop) {
+          drag = {
+            mode: "move",
+            startX: pt.x,
+            startY: pt.y,
+            init: { ...photoState.crop },
+            pointerId: e.pointerId
+          };
+        } else {
+          drag = {
+            mode: "new",
+            startX: pt.x,
+            startY: pt.y,
+            pointerId: e.pointerId
+          };
+          photoState.crop = { x: pt.x, y: pt.y, w: 0, h: 0 };
+          updateCropUi(false);
+        }
+      });
+
+      overlay.addEventListener("pointermove", e => {
+        if (!drag || e.pointerId !== drag.pointerId) return;
+        e.preventDefault();
+        const pt = getNormPoint(e);
+
+        if (drag.mode === "new") {
+          const x = Math.min(drag.startX, pt.x);
+          const y = Math.min(drag.startY, pt.y);
+          const w = Math.abs(pt.x - drag.startX);
+          const h = Math.abs(pt.y - drag.startY);
+          photoState.crop = { x, y, w, h };
+        } else if (drag.mode === "move") {
+          const dx = pt.x - drag.startX;
+          const dy = pt.y - drag.startY;
+          const nx = clamp(drag.init.x + dx, 0, 1 - drag.init.w);
+          const ny = clamp(drag.init.y + dy, 0, 1 - drag.init.h);
+          photoState.crop = { x: nx, y: ny, w: drag.init.w, h: drag.init.h };
+        } else if (drag.mode === "resize") {
+          let x1 = drag.init.x;
+          let y1 = drag.init.y;
+          let x2 = drag.init.x + drag.init.w;
+          let y2 = drag.init.y + drag.init.h;
+
+          if (drag.handle.includes("w")) x1 = clamp(pt.x, 0, x2 - MIN_RATIO);
+          if (drag.handle.includes("e")) x2 = clamp(pt.x, x1 + MIN_RATIO, 1);
+          if (drag.handle.includes("n")) y1 = clamp(pt.y, 0, y2 - MIN_RATIO);
+          if (drag.handle.includes("s")) y2 = clamp(pt.y, y1 + MIN_RATIO, 1);
+
+          photoState.crop = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+        }
+        updateCropUi(false);
+      });
+
+      function finishDrag(e) {
+        if (!drag || e.pointerId !== drag.pointerId) return;
+        try { overlay.releasePointerCapture(e.pointerId); } catch {}
+        const rect = overlay.getBoundingClientRect();
+        drag = null;
+
+        // 極端に小さい誤タップは選択解除
+        if (photoState.crop) {
+          const pxW = photoState.crop.w * rect.width;
+          const pxH = photoState.crop.h * rect.height;
+          if (pxW < 16 || pxH < 14) {
+            photoState.crop = null;
+            updateCropUi(false);
+            return;
+          }
+        }
+        updateCropUi(true);
+      }
+
+      overlay.addEventListener("pointerup", finishDrag);
+      overlay.addEventListener("pointercancel", finishDrag);
+    })();
+
+    // 90°回転（縦・横向き背表紙の補正用）
+    document.getElementById("photoRotateBtn").addEventListener("click", () => {
+      const src = photoState.sourceCanvas;
+      if (!src) return;
+      const rot = document.createElement("canvas");
+      rot.width = src.height;
+      rot.height = src.width;
+      const ctx = rot.getContext("2d");
+      ctx.translate(rot.width / 2, rot.height / 2);
+      ctx.rotate(Math.PI / 2);
+      ctx.drawImage(src, -src.width / 2, -src.height / 2);
+      photoState.sourceCanvas = rot;
+      photoState.crop = null;
+      document.getElementById("photoPreviewImg").src = rot.toDataURL("image/jpeg", 0.9);
+      updateCropUi(false);
+      showToast("90°回転しました");
+    });
+
+    document.getElementById("cropResetBtn").addEventListener("click", () => {
+      photoState.crop = null;
+      updateCropUi(false);
+      showToast("選択範囲を解除しました（全体対象）");
+    });
 
     function showPhotoCandidates(candidates, primaryQuery = "", autoCategory = "") {
       const box = document.getElementById("photoCandidatesBox");
@@ -1482,7 +1851,7 @@
       const topQuery = (primaryQuery || unique[0]?.query || "").trim();
       input.value = topQuery;
 
-      chipsEl.innerHTML = unique.map((c, idx) => `
+      chipsEl.innerHTML = unique.map(c => `
         <button type="button" class="q-chip ${c.strong ? "strong" : ""}" data-photo-q="${esc(c.query)}" data-photo-cat="${esc(c.category || "")}">
           ${esc(c.label)}
         </button>
@@ -1498,29 +1867,25 @@
       box.style.display = "block";
     }
 
-    // ① 写真内のバーコード検出（html5-qrcode + ネイティブBarcodeDetector）
+    // ① 選択範囲（または全体）からのバーコード検出
     async function detectBarcodeFromPhoto() {
-      if (!photoState.jpegFile && !photoState.origFile) return null;
-      const targets = [photoState.jpegFile, photoState.origFile].filter(Boolean);
+      if (!photoState.sourceCanvas) return null;
+      const working = await buildWorkingImage({ forOcr: false, maxDim: 1600 });
 
-      // 1) html5-qrcode.scanFile
       if (typeof Html5Qrcode !== "undefined") {
         if (!photoQrCode) photoQrCode = new Html5Qrcode("photoQrTemp");
-        for (const f of targets) {
-          try {
-            const decoded = await photoQrCode.scanFile(f, false);
-            if (decoded && decoded.trim()) return decoded.trim();
-          } catch {}
-        }
+        try {
+          const decoded = await photoQrCode.scanFile(working.file, false);
+          if (decoded && decoded.trim()) return decoded.trim();
+        } catch {}
       }
 
-      // 2) Android Chrome等のネイティブ BarcodeDetector
       if ("BarcodeDetector" in window) {
         try {
           const detector = new window.BarcodeDetector({
             formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"]
           });
-          const bmp = await createImageBitmap(targets[0]);
+          const bmp = await createImageBitmap(working.file);
           const codes = await detector.detect(bmp);
           if (codes && codes.length) {
             const non192 = codes.find(c => c.rawValue && !c.rawValue.startsWith("192"));
@@ -1532,7 +1897,7 @@
       return null;
     }
 
-    // ② Tesseract.js を必要な時だけ遅延読み込み
+    // ② Tesseract.js 遅延読み込み＆OCR
     function loadTesseract() {
       if (window.Tesseract) return Promise.resolve(window.Tesseract);
       return new Promise((resolve, reject) => {
@@ -1561,7 +1926,6 @@
 
       const candidates = [];
 
-      // ISBN / JANコード（ハイフンあり含む）
       const isbnMatches = normalized.match(/ISBN[\s:\-]*([0-9\-]{10,17})/gi) || [];
       for (const m of isbnMatches) {
         const digits = m.replace(/[^0-9]/g, "");
@@ -1574,24 +1938,23 @@
         candidates.push({ label: `JAN: ${j}`, query: j, strong: true });
       }
 
-      // 型番パターン（CD/DVD/BD/ゲームなど）
+      // 型番パターン（CD/DVD/BD/ゲーム/ホビーなど）
       const modelMatches = normalized.match(/\b[A-Z]{2,6}-[A-Z0-9]{2,10}(?:-[A-Z0-9]{1,8})?\b/g) || [];
       for (const m of modelMatches) {
         if (/^(?:ISBN|HTTP|MADE|COPYRIGHT)$/i.test(m)) continue;
         candidates.push({ label: `型番: ${m}`, query: m, strong: true });
       }
 
-      // 日本語・英語のタイトル候補行
       const lines = rawText
         .split(/\r?\n/)
         .map(cleanOcrLine)
-        .filter(l => l.length >= 2 && l.length <= 42 && !/^[0-9\s\-.,:/]+$/.test(l));
+        .filter(l => l.length >= 2 && l.length <= 48 && !/^[0-9\s\-.,:/]+$/.test(l));
 
       if (lines.length >= 2) {
-        const combined = `${lines[0]} ${lines[1]}`.slice(0, 48).trim();
+        const combined = `${lines[0]} ${lines[1]}`.slice(0, 50).trim();
         candidates.push({ label: `📝 ${combined}`, query: combined, strong: false });
       }
-      for (const l of lines.slice(0, 5)) {
+      for (const l of lines.slice(0, 6)) {
         candidates.push({ label: l, query: l, strong: false });
       }
 
@@ -1599,14 +1962,17 @@
     }
 
     async function runPhotoOcr(autoSearchBest = false) {
-      if (!photoState.jpegFile) return;
-      setPhotoStatus("文字・型番OCRを準備中（初回は言語データ読込に数秒かかります）...", true);
+      if (!photoState.sourceCanvas) return;
+      const scopeLabel = photoState.crop ? "選択範囲" : "写真全体";
+      setPhotoStatus(`${scopeLabel}の文字・型番OCRを準備中（初回は言語データ読込に数秒かかります）...`, true);
+
       try {
+        const working = await buildWorkingImage({ forOcr: true, maxDim: 1400 });
         const Tesseract = await loadTesseract();
-        const res = await Tesseract.recognize(photoState.jpegFile, "jpn+eng", {
+        const res = await Tesseract.recognize(working.file, "jpn+eng", {
           logger: m => {
             if (m.status === "recognizing text" && typeof m.progress === "number") {
-              setPhotoStatus(`文字・型番を読み取り中... ${Math.round(m.progress * 100)}%`, true);
+              setPhotoStatus(`${scopeLabel}を読み取り中... ${Math.round(m.progress * 100)}%`, true);
             } else if (m.status) {
               setPhotoStatus(`OCR処理中（${esc(m.status)}）...`, true);
             }
@@ -1617,25 +1983,25 @@
         const candidates = extractCandidatesFromOcr(text);
 
         if (!candidates.length) {
-          setPhotoStatus("文字・型番をうまく読み取れませんでした。明るく正面から撮り直すか、「✨ AI商品特定」または「📤 レンズ等へ共有」をお試しください。");
+          setPhotoStatus(`${scopeLabel}から文字・型番を検出できませんでした。枠を文字ギリギリに囲み直すか、「↻ 90°回転」「✨ AI商品特定」をお試しください。`);
           showPhotoCandidates([], "");
           return;
         }
 
-        setPhotoStatus(`✅ 文字OCR完了（${candidates.length}件の候補を抽出しました）。下の候補をタップすると検索できます。`);
+        setPhotoStatus(`✅ ${scopeLabel}のOCR完了（${candidates.length}件抽出）。候補をタップすると駿河屋で価格取得します。`);
         showPhotoCandidates(candidates, candidates[0].query);
 
-        if (autoSearchBest && candidates[0].strong) {
-          runLiveSearch(candidates[0].query, "写真OCR");
+        if (autoSearchBest && (candidates[0].strong || working.isCropped)) {
+          runLiveSearch(candidates[0].query, working.isCropped ? "切抜OCR" : "写真OCR");
         }
       } catch (err) {
         setPhotoStatus(`OCRエラー：${esc(err.message)}`);
       }
     }
 
-    // ③ AI画像認識（Gemini API・任意設定時）
+    // ③ 選択範囲（または全体）のAI画像認識（Gemini API）
     async function runPhotoAi(autoSearch = true) {
-      if (!photoState.base64) return false;
+      if (!photoState.sourceCanvas) return false;
       const apiKey = getGeminiKey();
       if (!apiKey) {
         showToast("⚙ 詳細設定でGemini APIキーを入力すると利用できます");
@@ -1647,10 +2013,18 @@
         return false;
       }
 
-      setPhotoStatus("✨ AIで写真の商品・型番を特定中...", true);
+      const scopeLabel = photoState.crop ? "選択範囲" : "写真全体";
+      setPhotoStatus(`✨ ${scopeLabel}をAIで解析・商品特定中...`, true);
+
+      const working = await buildWorkingImage({ forOcr: false, maxDim: 1280 });
+      const cropHint = working.isCropped
+        ? "ユーザーがこの商品の文字・型番・ロゴ部分を切り抜いて指定しています。写っている文字・型番・JANを正確に読み取り、"
+        : "この写真に写っている商品（ゲーム、本、CD/DVD/BD、フィギュア、ぬいぐるみ、トレカ、グッズ、家電など）を特定し、";
+
       const promptText =
-        'この写真に写っている商品（ゲーム、本、CD/DVD/BD、フィギュア、ぬいぐるみ、トレカ、グッズ、家電など）を特定し、駿河屋の買取検索で見つけやすい情報をJSONのみで返してください。' +
-        '形式: {"productName":"正式な商品名","jan":"読み取れたJAN/ISBN数字のみ(不明なら空)","kataban":"読み取れた型番(不明なら空)","keywords":["駿河屋でヒットしやすい短い検索語1","検索語2","検索語3"],"category":""} ' +
+        cropHint +
+        '駿河屋の買取検索で見つけやすい情報をJSONのみで返してください。' +
+        '形式: {"productName":"正式な商品名または読み取った名称","jan":"読み取れたJAN/ISBN数字のみ(不明なら空)","kataban":"読み取れた型番(不明なら空)","keywords":["駿河屋でヒットしやすい短い検索語1","検索語2","検索語3"],"category":""} ' +
         'categoryは次のIDから最も近いものを1つ選択(不明なら空文字): 3=映像ソフト, 4=音楽ソフト, 5=おもちゃ・ホビー, 10=グッズ・ファッション, 2=ゲーム, 6=パソコン・スマホ, 8=家電・カメラ・AV機器, 7=書籍・コミック, 11=同人';
 
       const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
@@ -1666,7 +2040,7 @@
               contents: [{
                 parts: [
                   { text: promptText },
-                  { inline_data: { mime_type: "image/jpeg", data: photoState.base64 } }
+                  { inline_data: { mime_type: "image/jpeg", data: working.base64 } }
                 ]
               }],
               generationConfig: { temperature: 0.1, responseMimeType: "application/json" }
@@ -1707,16 +2081,16 @@
           }
 
           if (!candidates.length) {
-            setPhotoStatus("AIで商品を特定できませんでした。角度を変えて撮り直すか、「🔤 文字・型番OCR」をお試しください。");
+            setPhotoStatus(`AIで${scopeLabel}を特定できませんでした。範囲を広げるか「🔤 OCR」をお試しください。`);
             return false;
           }
 
-          const catNote = catId ? `（推定カテゴリ：${CATEGORY_NAMES[catId]}）` : "";
-          setPhotoStatus(`✨ AI特定完了：<strong>${esc(parsed.productName || candidates[0].query)}</strong> ${esc(catNote)}`);
+          const catNote = catId ? `（推定：${CATEGORY_NAMES[catId]}）` : "";
+          setPhotoStatus(`✨ ${scopeLabel}のAI特定完了：<strong>${esc(parsed.productName || candidates[0].query)}</strong> ${esc(catNote)}`);
           showPhotoCandidates(candidates, candidates[0].query, catId);
 
           if (autoSearch) {
-            runLiveSearch(candidates[0].query, "AI写真検索", { category: candidates[0].category || "" });
+            runLiveSearch(candidates[0].query, working.isCropped ? "切抜AI検索" : "AI写真検索", { category: candidates[0].category || "" });
           }
           return true;
         } catch (err) {
@@ -1724,58 +2098,45 @@
         }
       }
 
-      setPhotoStatus(`AI認識に失敗しました（${esc(lastError)}）。APIキーを確認するか、「🔤 文字・型番OCR」をご利用ください。`);
+      setPhotoStatus(`AI認識に失敗しました（${esc(lastError)}）。APIキーを確認するか、「🔤 OCR」をご利用ください。`);
       return false;
     }
 
-    // 写真選択・撮影時のメイン処理
+    // 写真選択・撮影時の処理
     async function handlePhotoSelected(file) {
       if (!file) return;
       if (isScanning) await stopScanner();
 
-      setPhotoStatus("写真を最適化して読み込み中...", true);
+      setPhotoStatus("写真を読み込み中...", true);
       document.getElementById("photoCandidatesBox").style.display = "none";
 
       try {
-        const prepared = await preparePhotoFile(file);
-        photoState = {
-          origFile: file,
-          jpegFile: prepared.jpegFile,
-          base64: prepared.base64,
-          previewUrl: prepared.dataUrl
-        };
+        const canvas = await loadImageToCanvas(file);
+        photoState = { sourceCanvas: canvas, crop: null };
 
-        document.getElementById("photoPreviewImg").src = prepared.dataUrl;
-        document.getElementById("photoPreviewWrap").style.display = "block";
-        document.getElementById("photoActionRow").style.display = "grid";
+        document.getElementById("photoPreviewImg").src = canvas.toDataURL("image/jpeg", 0.9);
+        document.getElementById("photoWorkspace").style.display = "block";
+        updateCropUi(false);
 
         if (!document.getElementById("photoAutoAnalyze").checked) {
-          setPhotoStatus("写真を読み込みました。下のボタンから解析方法を選んでください。");
+          setPhotoStatus("写真を読み込みました。文字・型番部分を指で囲んでから「🔤 OCR」または「✨ AI商品特定」を押してください（囲まず全体解析も可能です）。");
           return;
         }
 
-        // 自動解析フロー：1) バーコード → 2) AI(キーあり) or OCR
+        // 自動解析ONのとき：バーコード → AI or OCR
         setPhotoStatus("写真内のバーコードを検出中...", true);
         const code = await detectBarcodeFromPhoto();
-
-        if (code) {
-          if (code.startsWith("192")) {
-            setPhotoStatus(`⚠ 本の2段目バーコード（${esc(code)}）を検出しました。上段の「978」から始まるバーコードを写して撮り直すか、文字OCRをお試しください。`);
-          } else {
-            playBeep();
-            if (navigator.vibrate) navigator.vibrate(70);
-            setPhotoStatus(`✅ 写真からバーコードを検出しました：<strong>${esc(code)}</strong>`);
-            showPhotoCandidates([{ label: `バーコード: ${code}`, query: code, strong: true }], code);
-            runLiveSearch(code, "写真バーコード");
-            return;
-          }
+        if (code && !code.startsWith("192")) {
+          playBeep();
+          if (navigator.vibrate) navigator.vibrate(70);
+          setPhotoStatus(`✅ 写真からバーコードを検出しました：<strong>${esc(code)}</strong>`);
+          showPhotoCandidates([{ label: `バーコード: ${code}`, query: code, strong: true }], code);
+          runLiveSearch(code, "写真バーコード");
+          return;
         }
 
-        if (getGeminiKey()) {
-          await runPhotoAi(true);
-        } else {
-          await runPhotoOcr(true);
-        }
+        if (getGeminiKey()) await runPhotoAi(true);
+        else await runPhotoOcr(true);
       } catch (err) {
         setPhotoStatus(`写真の読み込みに失敗しました：${esc(err.message)}`);
       }
@@ -1800,7 +2161,6 @@
       e.target.value = "";
     });
 
-    // PCやタブレットでの画像ペースト対応
     window.addEventListener("paste", e => {
       const items = e.clipboardData?.items;
       if (!items) return;
@@ -1817,45 +2177,46 @@
     });
 
     document.getElementById("photoClearBtn").addEventListener("click", () => {
-      photoState = { origFile: null, jpegFile: null, base64: "", previewUrl: "" };
+      photoState = { sourceCanvas: null, crop: null };
       document.getElementById("photoPreviewImg").src = "";
-      document.getElementById("photoPreviewWrap").style.display = "none";
-      document.getElementById("photoActionRow").style.display = "none";
+      document.getElementById("photoWorkspace").style.display = "none";
       document.getElementById("photoStatus").style.display = "none";
       document.getElementById("photoCandidatesBox").style.display = "none";
     });
 
     document.getElementById("photoBarcodeBtn").addEventListener("click", async () => {
-      if (!photoState.jpegFile) return;
-      setPhotoStatus("写真内のバーコードを検出中...", true);
+      if (!photoState.sourceCanvas) return;
+      const scopeLabel = photoState.crop ? "選択範囲" : "写真全体";
+      setPhotoStatus(`${scopeLabel}のバーコードを検出中...`, true);
       const code = await detectBarcodeFromPhoto();
       if (code) {
         playBeep();
-        setPhotoStatus(`✅ バーコード検出：<strong>${esc(code)}</strong>`);
+        setPhotoStatus(`✅ ${scopeLabel}からバーコード検出：<strong>${esc(code)}</strong>`);
         showPhotoCandidates([{ label: `バーコード: ${code}`, query: code, strong: true }], code);
-        runLiveSearch(code, "写真バーコード");
+        runLiveSearch(code, photoState.crop ? "切抜バーコード" : "写真バーコード");
       } else {
-        setPhotoStatus("バーコードが見つかりませんでした。「🔤 文字・型番OCR」または「✨ AI商品特定」をお試しください。");
+        setPhotoStatus(`${scopeLabel}にバーコードが見つかりませんでした。枠を調整するか「🔤 OCR」「✨ AI商品特定」をお試しください。`);
       }
     });
 
-    document.getElementById("photoOcrBtn").addEventListener("click", () => runPhotoOcr(false));
+    document.getElementById("photoOcrBtn").addEventListener("click", () => runPhotoOcr(true));
     document.getElementById("photoAiBtn").addEventListener("click", () => runPhotoAi(true));
 
     document.getElementById("photoShareBtn").addEventListener("click", async () => {
-      if (!photoState.jpegFile) return;
-      if (navigator.share && navigator.canShare && navigator.canShare({ files: [photoState.jpegFile] })) {
-        try {
+      if (!photoState.sourceCanvas) return;
+      try {
+        const working = await buildWorkingImage({ forOcr: false, maxDim: 1400 });
+        if (navigator.share && navigator.canShare && navigator.canShare({ files: [working.file] })) {
           await navigator.share({
-            files: [photoState.jpegFile],
+            files: [working.file],
             title: "商品写真で検索",
             text: "Googleレンズやメルカリ等で画像検索"
           });
-        } catch (err) {
-          if (err.name !== "AbortError") showToast("共有をキャンセルしました");
+        } else {
+          showToast("このブラウザは写真共有に未対応です（iOS Safari / Android Chrome対応）");
         }
-      } else {
-        showToast("このブラウザは写真共有に未対応です（iOS Safari / Android Chrome対応）");
+      } catch (err) {
+        if (err.name !== "AbortError") showToast("共有をキャンセルしました");
       }
     });
 
