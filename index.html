@@ -191,6 +191,50 @@
       word-break: break-all;
     }
 
+    /* 相場比較リンク帯 */
+    .compare-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      margin-top: 7px;
+      padding-top: 7px;
+      border-top: 1px dashed #e6e9ec;
+    }
+    .compare-label {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 700;
+      margin-right: 2px;
+    }
+    .cmp-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .cmp-mercari {
+      background: #fff0f1;
+      color: #c62828;
+      border-color: #f5b7be;
+    }
+    .cmp-amazon-used {
+      background: #fff5e6;
+      color: #c25e00;
+      border-color: #f7c98b;
+    }
+    .cmp-amazon-all {
+      background: #f3f4f6;
+      color: #374151;
+      border-color: #d1d5db;
+    }
+
     /* 画面内ライブ検索結果 */
     .live-card { border: 2px solid var(--ok-border); background: #ffffff; }
     .live-status {
@@ -442,11 +486,7 @@
     }
 
     /* ガイド・発送前チェック */
-    .sub-tabs {
-      display: flex;
-      gap: 6px;
-      margin-bottom: 12px;
-    }
+    .sub-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
     .sub-tab {
       flex: 1;
       padding: 8px;
@@ -457,11 +497,7 @@
       font-weight: 700;
       cursor: pointer;
     }
-    .sub-tab.active {
-      background: #1b2a26;
-      color: #fff;
-      border-color: #1b2a26;
-    }
+    .sub-tab.active { background: #1b2a26; color: #fff; border-color: #1b2a26; }
     .checklist-item {
       display: flex;
       align-items: flex-start;
@@ -602,6 +638,7 @@
           <button id="scanSearchBtn" class="btn btn-primary" type="button">価格を再取得</button>
           <button id="scanCopyBtn" class="btn btn-sub" type="button">コピー</button>
         </div>
+        <div id="scanCompareRow" class="compare-row"></div>
       </div>
     </div>
 
@@ -902,7 +939,46 @@
       toastTimer = setTimeout(() => el.classList.remove("show"), 2000);
     }
 
-    // Web Audio API でビープ音再生（外部音声ファイル不要）
+    // 駿河屋タイトルから比較検索の邪魔になる装飾を除去
+    function cleanTitleForCompare(title) {
+      return String(title || "")
+        .replace(/^中古\s*>>\s*/g, "")
+        .replace(/ランク[A-Za-z0-9]+\)\s*/g, "")
+        .replace(/【(?:中古|買取|訳あり|状態難)[^】]*】/g, "")
+        .replace(/[（(]\s*(?:状態|箱説なし|説明書なし|箱なし|ソフトのみ|本体のみ)[^)）]*[)）]/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 60);
+    }
+
+    // メルカリ売り切れ・Amazon中古/全体リンク生成
+    function buildCompareLinks({ title = "", jan = "", kataban = "" }) {
+      const cleanTitle = cleanTitleForCompare(title);
+      // メルカリは出品者がJANを載せないことが多いため商品名を優先
+      const mercariQuery = cleanTitle || kataban || jan;
+      // AmazonはJANがあればカタログに一発ヒットするためJANを優先
+      const amazonQuery = jan || cleanTitle || kataban;
+
+      return {
+        mercariSold: `https://jp.mercari.com/search?keyword=${encodeURIComponent(mercariQuery)}&status=sold_out&sort=created_time&order=desc`,
+        amazonUsed: `https://www.amazon.co.jp/s?k=${encodeURIComponent(amazonQuery)}&rh=p_n_condition-type%3A2249603051`,
+        amazonAll: `https://www.amazon.co.jp/s?k=${encodeURIComponent(amazonQuery)}`
+      };
+    }
+
+    function renderCompareRowHtml(item) {
+      const links = buildCompareLinks(item);
+      return `
+        <div class="compare-row">
+          <span class="compare-label">相場比較:</span>
+          <a class="cmp-btn cmp-mercari" href="${esc(links.mercariSold)}" target="_blank" rel="noopener">メルカリ売切</a>
+          <a class="cmp-btn cmp-amazon-used" href="${esc(links.amazonUsed)}" target="_blank" rel="noopener">Amazon中古</a>
+          <a class="cmp-btn cmp-amazon-all" href="${esc(links.amazonAll)}" target="_blank" rel="noopener">Amazon全体</a>
+        </div>
+      `;
+    }
+
+    // Web Audio API でビープ音再生
     function initAudio() {
       try {
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -1058,14 +1134,18 @@
         const relMatch = text.match(/発売日[：:\s]*([0-9\/\-]+)/);
         const katabanMatch = text.match(/型番[：:\s]*([A-Za-z0-9\-_]+)/);
         const janMatch = text.match(/JAN(?:コード)?[：:\s]*([0-9]{8,14})/);
+        const jan = janMatch ? janMatch[1] : "";
+        const kataban = katabanMatch ? katabanMatch[1] : "";
+
         const metaParts = [];
-        if (katabanMatch) metaParts.push(`型番: ${katabanMatch[1]}`);
-        if (janMatch) metaParts.push(`JAN: ${janMatch[1]}`);
+        if (kataban) metaParts.push(`型番: ${kataban}`);
+        if (jan) metaParts.push(`JAN: ${jan}`);
         if (relMatch) metaParts.push(`発売: ${relMatch[1]}`);
 
         items.push({
           origIndex: items.length,
           title, priceLabel, priceNum,
+          jan, kataban,
           meta: metaParts.join(" / "),
           url, img
         });
@@ -1122,6 +1202,7 @@
                   ${it.url ? `<a class="mini-btn mini-del" href="${esc(it.url)}" target="_blank" rel="noopener">詳細</a>` : ""}
                 </div>
               </div>
+              ${renderCompareRowHtml(it)}
             </div>
           </div>
         `;
@@ -1164,6 +1245,11 @@
 
         if (!parsed.items.length && !append) {
           status.innerHTML = `<span>該当商品が見つかりませんでした（${esc(via)}）。別のコードやキーワードでお試しください。</span>`;
+          // 駿河屋でヒットしなくても相場比較できるよう検索語でリンク表示
+          const fallbackItem = /^[0-9]{8,14}$/.test(cleaned)
+            ? { jan: cleaned, title: cleaned }
+            : { title: cleaned };
+          listEl.innerHTML = renderCompareRowHtml(fallbackItem);
           return;
         }
 
@@ -1175,12 +1261,16 @@
         renderLiveResults();
         loadMoreBtn.style.display = parsed.hasNext ? "block" : "none";
       } catch (err) {
+        const fallbackItem = /^[0-9]{8,14}$/.test(cleaned)
+          ? { jan: cleaned, title: cleaned }
+          : { title: cleaned };
         status.innerHTML = `
           <span style="color:var(--danger);">
             画面内取得に失敗しました（${esc(err.message)}）。<br>
             「再取得」を押すか、下部の「⚙ 詳細設定」で専用プロキシを設定してください。
           </span>
         `;
+        listEl.innerHTML = renderCompareRowHtml(fallbackItem);
       }
     }
 
@@ -1239,7 +1329,7 @@
       });
     });
 
-    // バーコードスキャナー（ライト・連続スキャン対応）
+    // バーコードスキャナー
     async function startScanner() {
       initAudio();
       if (typeof Html5Qrcode === "undefined") {
@@ -1311,13 +1401,15 @@
 
       const now = Date.now();
       const prevTime = lastScanMap.get(code) || 0;
-      if (now - prevTime < 4000) return; // 4秒以内の同一コード二重読取を防止
+      if (now - prevTime < 4000) return;
       lastScanMap.set(code, now);
 
       playBeep();
       if (navigator.vibrate) navigator.vibrate(70);
 
       document.getElementById("scannedCode").textContent = code;
+      document.getElementById("scanCompareRow").innerHTML = renderCompareRowHtml({ jan: code, title: code })
+        .replace(/^<div class="compare-row">|<\/div>$/g, "");
       document.getElementById("scanResultBox").style.display = "block";
 
       const isContinuous = document.getElementById("continuousScan").checked;
@@ -1369,7 +1461,7 @@
       if (word) runLiveSearch(word, "キーワード");
     });
 
-    // 見積リスト（状態タグ・予想額調整・目標ゲージ対応）
+    // 見積リスト（比較リンク・状態タグ・予想額調整・目標ゲージ対応）
     const getCart = () => JSON.parse(localStorage.getItem(KEYS.cart) || "[]");
     const saveCart = list => { localStorage.setItem(KEYS.cart, JSON.stringify(list)); renderCart(); };
 
@@ -1385,6 +1477,8 @@
           priceLabel: item.priceLabel,
           priceNum: item.priceNum,
           condition: CONDITIONS[0],
+          jan: item.jan || "",
+          kataban: item.kataban || "",
           meta: item.meta || "",
           url: item.url || "",
           qty: 1
@@ -1448,6 +1542,7 @@
                 <button class="mini-btn mini-del" type="button" data-cart-op="del" data-idx="${idx}">×</button>
               </div>
             </div>
+            ${renderCompareRowHtml(it)}
           </div>
         `;
       }).join("");
@@ -1495,7 +1590,7 @@
       if (confirm("見積リストを空にしますか？")) saveCart([]);
     });
 
-    // CSV書き出し（見積リスト＋手動メモをBOM付きUTF-8で出力）
+    // CSV書き出し
     function csvEscape(v) {
       const s = String(v ?? "");
       return `"${s.replace(/"/g, '""')}"`;
@@ -1615,18 +1710,25 @@
       const box = document.getElementById("manualList");
       const list = getManualList();
       if (!list.length) { box.innerHTML = `<p class="hint">手動メモはまだありません。</p>`; return; }
-      box.innerHTML = list.map((item, idx) => `
-        <div class="list-item">
-          <div>
-            <div class="list-text">${esc(item.title)}</div>
-            <div class="list-meta">${esc([item.code, item.note].filter(Boolean).join(" / "))}</div>
+      box.innerHTML = list.map((item, idx) => {
+        const isJan = /^[0-9]{8,14}$/.test(item.code || "");
+        const cmpTarget = { title: item.title, jan: isJan ? item.code : "", kataban: !isJan ? item.code : "" };
+        return `
+          <div class="cart-card-item">
+            <div class="list-item" style="padding:0;border:none;">
+              <div>
+                <div class="list-text">${esc(item.title)}</div>
+                <div class="list-meta">${esc([item.code, item.note].filter(Boolean).join(" / "))}</div>
+              </div>
+              <div style="display:flex;gap:4px;">
+                <button class="mini-btn mini-search" type="button" data-manual-op="search" data-idx="${idx}">価格検索</button>
+                <button class="mini-btn mini-del" type="button" data-manual-op="del" data-idx="${idx}">削除</button>
+              </div>
+            </div>
+            ${renderCompareRowHtml(cmpTarget)}
           </div>
-          <div style="display:flex;gap:4px;">
-            <button class="mini-btn mini-search" type="button" data-manual-op="search" data-idx="${idx}">価格検索</button>
-            <button class="mini-btn mini-del" type="button" data-manual-op="del" data-idx="${idx}">削除</button>
-          </div>
-        </div>
-      `).join("");
+        `;
+      }).join("");
     }
 
     document.getElementById("manualList").addEventListener("click", e => {
